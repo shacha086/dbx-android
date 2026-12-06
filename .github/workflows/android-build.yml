@@ -55,7 +55,7 @@ jobs:
       - name: Install Rust and Android targets
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,x86_64-linux-android
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
 
       - name: Cache Cargo and Gradle
         uses: Swatinem/rust-cache@v2
@@ -69,8 +69,11 @@ jobs:
             "platforms;android-35" \
             "build-tools;35.0.0" \
             "ndk;${NDK_VERSION}"
-          echo "NDK_HOME=${ANDROID_HOME}/ndk/${NDK_VERSION}" >> "${GITHUB_ENV}"
-          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/${NDK_VERSION}" >> "${GITHUB_ENV}"
+          NDK_PATH="${ANDROID_HOME}/ndk/${NDK_VERSION}"
+          echo "NDK_HOME=${NDK_PATH}" >> "${GITHUB_ENV}"
+          echo "ANDROID_NDK_HOME=${NDK_PATH}" >> "${GITHUB_ENV}"
+          echo "ANDROID_NDK_ROOT=${NDK_PATH}" >> "${GITHUB_ENV}"
+          echo "${NDK_PATH}/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "${GITHUB_PATH}"
 
       - name: Install frontend dependencies
         run: pnpm --filter dbx... install --frozen-lockfile
