@@ -1,5 +1,5 @@
 import { ref, onMounted, onUnmounted } from "vue";
-import { isDesktopTauriRuntime } from "@/lib/backend/tauriRuntime";
+import { isDesktopTauriRuntime } from "@/lib/backend/mobileRuntime";
 import { isMacOS } from "@/lib/backend/platform";
 import * as api from "@/lib/backend/api";
 import { raiseDetachedWindowsAboveMain, WINDOW_ALWAYS_ON_TOP_CHANGED_EVENT, type WindowAlwaysOnTopChangedPayload } from "@/lib/app/windowAlwaysOnTop";

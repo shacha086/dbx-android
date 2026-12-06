@@ -126,7 +126,8 @@ import { canReuseTabForHistoryRestore, resolveHistorySqlRestoreTarget } from "@/
 import { resolveExecutableSql, resolveExecutableSqlWithBackend, type SqlExecutionOverride, type SqlExecutionSnapshot } from "@/lib/sql/sqlExecutionTarget";
 import { uuid } from "@/lib/common/utils";
 import { getPlatform, isMacOS, isWindows } from "@/lib/backend/platform";
-import { isDesktopTauriRuntime, isMobileTauriRuntime, isTauriRuntime } from "@/lib/backend/tauriRuntime";
+import { isTauriRuntime } from "@/lib/backend/tauriRuntime";
+import { isDesktopTauriRuntime, isMobileTauriRuntime } from "@/lib/backend/mobileRuntime";
 import { openQueryResultArchiveFile } from "@/lib/query/queryResultArchiveFile";
 import { rememberExternalSqlFileTarget, resolveExternalSqlFileTarget, resolveExternalSqlFileTargetForActiveTab, unassociatedExternalSqlFileTarget } from "@/lib/sql/externalSqlFileTarget";
 import { defaultSavedQueryFileName, externalSqlFileOpenErrorMessage, externalSqlEditorMaxBytes, isSqlFilePath, isSqlOrScriptFilePath, queryTabExternalFilePath, sqlFileTitleFromPath } from "@/lib/sql/sqlFileOpen";
@@ -662,12 +663,7 @@ const wideSidebarOpen = ref(safeLocalStorageGet("dbx-sidebar-open") !== "false")
 const narrowSidebarOpen = ref(false);
 const sidebarOpen = computed(() => (narrowWebLayout.value ? narrowSidebarOpen.value : wideSidebarOpen.value));
 const showWebSidebarOverlay = computed(() => narrowWebLayout.value && narrowSidebarOpen.value && !isZenMode.value);
-const hasOpenRightPanel = computed(
-  () =>
-    !isSpecialPageActive.value &&
-    !isZenMode.value &&
-    (showAiPanel.value || showHistory.value || showSqlLibraryPanel.value || showSqlFilePanel.value),
-);
+const hasOpenRightPanel = computed(() => !isSpecialPageActive.value && !isZenMode.value && (showAiPanel.value || showHistory.value || showSqlLibraryPanel.value || showSqlFilePanel.value));
 const showMobileRightDrawerOverlay = computed(() => narrowWebLayout.value && hasOpenRightPanel.value);
 
 function closeAllRightPanels() {
