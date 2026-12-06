@@ -126,7 +126,7 @@ import { canReuseTabForHistoryRestore, resolveHistorySqlRestoreTarget } from "@/
 import { resolveExecutableSql, resolveExecutableSqlWithBackend, type SqlExecutionOverride, type SqlExecutionSnapshot } from "@/lib/sql/sqlExecutionTarget";
 import { uuid } from "@/lib/common/utils";
 import { getPlatform, isMacOS, isWindows } from "@/lib/backend/platform";
-import { isTauriRuntime } from "@/lib/backend/tauriRuntime";
+import { isDesktopTauriRuntime, isMobileTauriRuntime, isTauriRuntime } from "@/lib/backend/tauriRuntime";
 import { openQueryResultArchiveFile } from "@/lib/query/queryResultArchiveFile";
 import { rememberExternalSqlFileTarget, resolveExternalSqlFileTarget, resolveExternalSqlFileTargetForActiveTab, unassociatedExternalSqlFileTarget } from "@/lib/sql/externalSqlFileTarget";
 import { defaultSavedQueryFileName, externalSqlFileOpenErrorMessage, externalSqlEditorMaxBytes, isSqlFilePath, isSqlOrScriptFilePath, queryTabExternalFilePath, sqlFileTitleFromPath } from "@/lib/sql/sqlFileOpen";
@@ -422,6 +422,8 @@ const { setupFileDrop } = useFileDrop();
 const { openSqlFile } = useSqlFilePicker();
 
 const isDesktop = isTauriRuntime();
+const isMobileNative = isMobileTauriRuntime();
+const isDesktopWindow = isDesktopTauriRuntime();
 const componentUpdates = useComponentUpdates({ isDesktop: isDesktop || isUpdatePreviewMockEnabled() });
 const windowContext = resolveWindowContext();
 const isDetachedWindowContext = windowContext.kind === "detached-tab";
@@ -654,12 +656,43 @@ const rightSidebarPanelStorageKeys: Partial<Record<RightSidebarPanelId, string>>
   sqlLibrary: "dbx-sql-library-open",
 };
 let lastOpenedRightSidebarPanel = RIGHT_SIDEBAR_PANEL_IDS.find((panelId) => rightSidebarPanelRefs[panelId].value);
-const narrowWebViewport = isDesktop ? undefined : window.matchMedia?.("(width < 760px)");
-const narrowWebLayout = ref(narrowWebViewport?.matches ?? false);
+const narrowWebViewport = isDesktopWindow ? undefined : window.matchMedia?.("(width < 760px)");
+const narrowWebLayout = ref(narrowWebViewport?.matches ?? isMobileNative);
 const wideSidebarOpen = ref(safeLocalStorageGet("dbx-sidebar-open") !== "false");
 const narrowSidebarOpen = ref(false);
 const sidebarOpen = computed(() => (narrowWebLayout.value ? narrowSidebarOpen.value : wideSidebarOpen.value));
 const showWebSidebarOverlay = computed(() => narrowWebLayout.value && narrowSidebarOpen.value && !isZenMode.value);
+const hasOpenRightPanel = computed(
+  () =>
+    !isSpecialPageActive.value &&
+    !isZenMode.value &&
+    (showAiPanel.value || showHistory.value || showSqlLibraryPanel.value || showSqlFilePanel.value),
+);
+const showMobileRightDrawerOverlay = computed(() => narrowWebLayout.value && hasOpenRightPanel.value);
+
+function closeAllRightPanels() {
+  showAiPanel.value = false;
+  showHistory.value = false;
+  showSqlLibraryPanel.value = false;
+  showSqlFilePanel.value = false;
+}
+
+function handleAndroidBack(event: Event) {
+  if (showWebSidebarOverlay.value) {
+    setSidebarOpen(false);
+    event.preventDefault();
+    return;
+  }
+  if (showMobileRightDrawerOverlay.value) {
+    closeAllRightPanels();
+    event.preventDefault();
+    return;
+  }
+  if (isSpecialPageActive.value) {
+    activateMainContentSurface("query");
+    event.preventDefault();
+  }
+}
 
 function updateNarrowWebLayout(event: MediaQueryListEvent) {
   narrowWebLayout.value = event.matches;
@@ -2095,7 +2128,7 @@ const appUiFontFamilyStyle = computed<Record<string, string>>(() => {
   };
 });
 
-const appShellMinSizeStyle = computed(() => (isDesktop ? appShellMinSizeStyleForScale(appliedUiScale.value) : undefined));
+const appShellMinSizeStyle = computed(() => (isDesktopWindow ? appShellMinSizeStyleForScale(appliedUiScale.value) : undefined));
 
 function isGlobalUiZoomTarget(target: EventTarget | null): target is Element {
   if (!(target instanceof Element)) return false;
@@ -2310,10 +2343,13 @@ function setRightSidebarPanelOpen(panelId: RightSidebarPanelId, open: boolean) {
 }
 
 function toggleRightSidebarPanel(panelId: RightSidebarPanelId) {
-  setRightSidebarPanelOpen(panelId, !rightSidebarPanelRefs[panelId].value);
+  const nextOpen = !rightSidebarPanelRefs[panelId].value;
+  if (nextOpen && narrowWebLayout.value) narrowSidebarOpen.value = false;
+  setRightSidebarPanelOpen(panelId, nextOpen);
 }
 
 function openRightSidebarPanel(panelId: RightSidebarPanelId) {
+  if (narrowWebLayout.value) narrowSidebarOpen.value = false;
   setRightSidebarPanelOpen(panelId, true);
 }
 
@@ -4067,6 +4103,7 @@ function openDbxWebsite() {
 function setSidebarOpen(open: boolean) {
   sidebarRevealRef.value?.dismiss();
   if (narrowWebLayout.value) {
+    if (open) closeAllRightPanels();
     narrowSidebarOpen.value = open;
     return;
   }
@@ -5699,6 +5736,7 @@ onMounted(async () => {
   clearStartupPreloadRetry();
   markStartupPhase("app-mounted");
   narrowWebViewport?.addEventListener("change", updateNarrowWebLayout);
+  window.addEventListener("dbx:android-back", handleAndroidBack);
   window.addEventListener("keydown", handleNativeSelectAll, true);
   console.log("[STARTUP] onMounted begin");
   const mountStart = performance.now();
@@ -5818,6 +5856,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   narrowWebViewport?.removeEventListener("change", updateNarrowWebLayout);
+  window.removeEventListener("dbx:android-back", handleAndroidBack);
   disposeUpdater();
   updatePreparation?.dispose();
   connectionLivenessUnlisten?.();
@@ -5862,7 +5901,7 @@ onUnmounted(() => {
 
 <template>
   <LoginPage v-if="setupRequired || (needsAuth && !authenticated)" :setup-mode="setupRequired" @authenticated="onLoginSuccess" />
-  <div v-show="!setupRequired && (!needsAuth || authenticated)" class="dbx-app-root absolute isolate inset-0 h-screen w-screen overflow-hidden">
+  <div v-show="!setupRequired && (!needsAuth || authenticated)" class="dbx-app-root absolute isolate inset-0 w-screen overflow-hidden" :class="isDesktopWindow ? 'h-screen' : 'h-dvh'">
     <div v-if="appBackgroundActive && appBackgroundObjectUrl" data-app-background class="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
       <div class="h-full w-full" :style="appBackgroundImageStyle"></div>
     </div>
@@ -5875,9 +5914,10 @@ onUnmounted(() => {
            时会超出视口，把应用底部（如设置页脚按钮）挤出窗口导致无法点击。 -->
       <div
         data-app-shell
+        :data-mobile-shell="isMobileNative || narrowWebLayout ? 'true' : undefined"
         :inert="isQuitPrepared"
         class="w-screen max-w-full flex flex-col bg-background text-foreground overflow-hidden"
-        :class="[isDesktop ? 'h-screen' : 'h-dvh', { 'dbx-desktop-window-frame': drawDesktopWindowFrame, 'pointer-events-none': isQuitPrepared }]"
+        :class="[isDesktopWindow ? 'h-screen' : 'h-dvh', { 'dbx-desktop-window-frame': drawDesktopWindowFrame, 'pointer-events-none': isQuitPrepared }]"
         :style="[appUiFontFamilyStyle, appShellMinSizeStyle]"
       >
         <AppToolbar
@@ -5995,7 +6035,7 @@ onUnmounted(() => {
                 :settings-page-active="settingsStore.settingsPageActive"
                 :agent-driver-update-count="toolbarAgentDriverUpdateCount"
                 :detached-drop-target="detachedDropTargetTabId !== null"
-                :can-detach-tabs="isDesktop"
+                :can-detach-tabs="isDesktopWindow"
                 :tab-bar-width="tabBarWidth"
                 :tab-bar-collapsed="tabBarCollapsed"
                 @activate-driver-store="openDriverStorePage"
@@ -6287,10 +6327,11 @@ onUnmounted(() => {
             </div>
           </div>
 
+          <button v-if="showMobileRightDrawerOverlay" type="button" class="absolute inset-0 z-25 bg-black/30" :aria-label="t('common.close')" @click="closeAllRightPanels" />
           <div
             v-if="showAiPanel"
             v-show="!isSpecialPageActive && !isHistoryPanelMaximized && !isZenMode"
-            :class="[isClassicLayout ? 'h-full relative z-30 isolate bg-background' : 'h-full relative z-30 isolate dbx-panel bg-background', isAiPanelMaximized ? 'min-w-0 flex-1' : 'min-w-[240px] max-w-full']"
+            :class="[isClassicLayout ? 'h-full relative z-30 isolate bg-background' : 'h-full relative z-30 isolate dbx-panel bg-background', isAiPanelMaximized ? 'min-w-0 flex-1' : 'min-w-[240px] max-w-full', narrowWebLayout && !isAiPanelMaximized && 'dbx-mobile-right-drawer']"
             :style="isAiPanelMaximized ? {} : { width: aiPanelWidth + 'px' }"
           >
             <div class="h-full min-h-0 overflow-hidden rounded-[inherit]" @mousedown="rememberAuxiliarySearchSurface('ai')">
@@ -6319,8 +6360,8 @@ onUnmounted(() => {
           <div
             v-if="!isDetachedWindowContext && showHistory"
             v-show="!isSpecialPageActive && !isAiPanelMaximized && !isZenMode"
-            :class="[isClassicLayout ? 'h-full relative z-30 isolate bg-background' : 'h-full relative z-30 isolate dbx-panel bg-background', isHistoryPanelMaximized ? 'min-w-0 flex-1' : 'min-w-[240px] max-w-full']"
-            :style="isHistoryPanelMaximized ? {} : { width: historyWidth + 'px', maxWidth: 'calc(100% - 240px)' }"
+            :class="[isClassicLayout ? 'h-full relative z-30 isolate bg-background' : 'h-full relative z-30 isolate dbx-panel bg-background', isHistoryPanelMaximized ? 'min-w-0 flex-1' : 'min-w-[240px] max-w-full', narrowWebLayout && !isHistoryPanelMaximized && 'dbx-mobile-right-drawer']"
+            :style="isHistoryPanelMaximized ? {} : { width: historyWidth + 'px', maxWidth: narrowWebLayout ? undefined : 'calc(100% - 240px)' }"
           >
             <div class="h-full min-h-0 overflow-hidden rounded-[inherit]" @mousedown="rememberAuxiliarySearchSurface('history')">
               <div data-history-panel class="h-full min-h-0">
@@ -6343,7 +6384,7 @@ onUnmounted(() => {
           <div
             v-if="!isDetachedWindowContext && showSqlLibraryPanel"
             v-show="!isSpecialPageActive && !isAiPanelMaximized && !isHistoryPanelMaximized && !isZenMode"
-            :class="isClassicLayout ? 'h-full shrink-0 relative z-30 isolate bg-background' : 'h-full shrink-0 relative z-30 isolate dbx-panel bg-background'"
+            :class="[isClassicLayout ? 'h-full shrink-0 relative z-30 isolate bg-background' : 'h-full shrink-0 relative z-30 isolate dbx-panel bg-background', narrowWebLayout && 'dbx-mobile-right-drawer']"
             :style="{ width: sqlLibraryWidth + 'px' }"
           >
             <div class="h-full min-h-0 overflow-hidden rounded-[inherit]" @mousedown="rememberAuxiliarySearchSurface('sqlLibrary')">
@@ -6357,7 +6398,7 @@ onUnmounted(() => {
           <div
             v-if="!isDetachedWindowContext"
             v-show="showSqlFilePanel && !isSpecialPageActive && !isAiPanelMaximized && !isHistoryPanelMaximized && !isZenMode"
-            :class="isClassicLayout ? 'h-full shrink-0 relative z-30 isolate bg-background' : 'h-full shrink-0 relative z-30 isolate dbx-panel bg-background'"
+            :class="[isClassicLayout ? 'h-full shrink-0 relative z-30 isolate bg-background' : 'h-full shrink-0 relative z-30 isolate dbx-panel bg-background', narrowWebLayout && 'dbx-mobile-right-drawer']"
             :style="{ width: sqlFilePanelWidth + 'px' }"
           >
             <div ref="rightSqlFilesDockTarget" class="h-full min-h-0 overflow-hidden rounded-[inherit]" />

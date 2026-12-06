@@ -1,5 +1,5 @@
 import { ref, onMounted, onUnmounted } from "vue";
-import { isTauriRuntime } from "@/lib/backend/tauriRuntime";
+import { isDesktopTauriRuntime } from "@/lib/backend/tauriRuntime";
 import { isMacOS } from "@/lib/backend/platform";
 import * as api from "@/lib/backend/api";
 import { raiseDetachedWindowsAboveMain, WINDOW_ALWAYS_ON_TOP_CHANGED_EVENT, type WindowAlwaysOnTopChangedPayload } from "@/lib/app/windowAlwaysOnTop";
@@ -87,7 +87,7 @@ export function useWindowControls() {
   const isFullscreen = ref(false);
   const isAlwaysOnTop = ref(false);
   const isMac = isMacOS();
-  const isDesktop = isTauriRuntime();
+  const isDesktop = isDesktopTauriRuntime();
   const showControls = shouldShowWindowControls(isMac, isDesktop);
 
   let unlistenResize: (() => void) | null = null;

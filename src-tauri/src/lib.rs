@@ -25,6 +25,10 @@ mod webview2_preflight;
 #[cfg(any(target_os = "windows", test))]
 mod webview2_recovery;
 mod window_geometry;
+#[cfg(desktop)]
+mod window_state_guard;
+#[cfg(mobile)]
+#[path = "window_state_guard_noop.rs"]
 mod window_state_guard;
 #[cfg(target_os = "windows")]
 mod windows_appcompat;
@@ -49,6 +53,7 @@ use tauri::menu::Menu;
 use tauri::menu::{AboutMetadata, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::webview::PageLoadEvent;
 use tauri::RunEvent;
+#[cfg(desktop)]
 use tauri::{
     menu::MenuBuilder,
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -60,6 +65,7 @@ use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_opener::OpenerExt;
 
+#[cfg(desktop)]
 const DESKTOP_TRAY_ID: &str = "main-tray";
 const APP_CLOSE_REQUESTED_EVENT: &str = "dbx-app-close-requested";
 #[cfg(target_os = "macos")]
@@ -828,6 +834,7 @@ pub(crate) fn emit_workspace_close_request<R: tauri::Runtime>(window: &tauri::Wi
 /// or a tray icon, and the single-instance guard keeps handing later launches to it,
 /// so the app looks like it simply does not start. Logging here is what makes that
 /// state diagnosable at all.
+#[cfg(desktop)]
 fn show_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> bool {
     let Some(label) = logical_primary_window_label(app) else {
         eprintln!("[WINDOW] show_main_window: no workspace window to reveal");
@@ -860,6 +867,12 @@ fn show_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> bool {
     }
 }
 
+#[cfg(mobile)]
+fn show_main_window<R: tauri::Runtime>(_app: &tauri::AppHandle<R>) -> bool {
+    true
+}
+
+#[cfg(desktop)]
 fn main_window_probe_state<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> String {
     let Some(label) = logical_primary_window_label(app) else {
         return "workspace_window=missing".to_string();
@@ -878,7 +891,13 @@ fn main_window_probe_state<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Stri
     )
 }
 
+#[cfg(mobile)]
+fn main_window_probe_state<R: tauri::Runtime>(_app: &tauri::AppHandle<R>) -> String {
+    "mobile_window=active".to_string()
+}
+
 fn prepare_main_window_for_display<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    #[cfg(desktop)]
     if let Some(decorations) = native_window_decorations_override(std::env::consts::OS) {
         if let Some(window) = app.get_webview_window("main") {
             let _ = window.set_decorations(decorations);
@@ -942,7 +961,10 @@ pub(crate) fn hide_main_window_for_close<R: tauri::Runtime>(app: &tauri::AppHand
         }
     }
 
+    #[cfg(desktop)]
     let _ = window.hide();
+    #[cfg(mobile)]
+    let _ = window;
 }
 
 pub(crate) fn request_app_close<R: tauri::Runtime>(app: &tauri::AppHandle<R>, target: &str) {
@@ -1177,6 +1199,7 @@ fn current_app_locale<R: tauri::Runtime, M: Manager<R>>(manager: &M) -> String {
     }
 }
 
+#[cfg(desktop)]
 fn build_tray_menu<R: tauri::Runtime, M: Manager<R>>(manager: &M) -> tauri::Result<tauri::menu::Menu<R>> {
     let (show_label, quit_label) = tray_menu_labels_for_locale(&current_app_locale(manager));
     MenuBuilder::new(manager).text("show", show_label).separator().text("quit", quit_label).build()
@@ -1185,9 +1208,12 @@ fn build_tray_menu<R: tauri::Runtime, M: Manager<R>>(manager: &M) -> tauri::Resu
 /// Rebuilds the tray menu (and the macOS app menu) so native labels follow the
 /// UI language after the frontend reports a locale change.
 pub(crate) fn refresh_native_menus(app: &tauri::AppHandle) -> tauri::Result<()> {
+    #[cfg(desktop)]
     if let Some(tray) = app.tray_by_id(DESKTOP_TRAY_ID) {
         tray.set_menu(Some(build_tray_menu(app)?))?;
     }
+    #[cfg(mobile)]
+    let _ = app;
     #[cfg(target_os = "macos")]
     {
         let _ = app.set_menu(build_app_menu(app)?)?;
@@ -1195,6 +1221,7 @@ pub(crate) fn refresh_native_menus(app: &tauri::AppHandle) -> tauri::Result<()> 
     Ok(())
 }
 
+#[cfg(desktop)]
 #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 fn setup_desktop_tray<R: tauri::Runtime, M: Manager<R>>(
     manager: &M,
@@ -1326,7 +1353,7 @@ pub(crate) fn apply_desktop_icon_theme(app: &tauri::AppHandle, icon_theme: Deskt
         apply_macos_app_icon_theme(app, icon_theme, true)
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(all(desktop, not(target_os = "macos")))]
     if let Some(label) = logical_primary_window_label(app) {
         if let Some(window) = app.get_webview_window(&label) {
             match icon_theme {
@@ -1339,10 +1366,13 @@ pub(crate) fn apply_desktop_icon_theme(app: &tauri::AppHandle, icon_theme: Deskt
             }
         }
     }
+    #[cfg(mobile)]
+    let _ = (app, icon_theme);
     #[cfg(not(target_os = "macos"))]
     Ok(())
 }
 
+#[cfg(desktop)]
 fn apply_desktop_tray_icon_theme(app: &tauri::AppHandle, _icon_theme: DesktopIconTheme) -> tauri::Result<()> {
     if let Some(_tray) = app.tray_by_id(DESKTOP_TRAY_ID) {
         #[cfg(target_os = "windows")]
@@ -1372,6 +1402,7 @@ fn apply_desktop_tray_icon_theme(app: &tauri::AppHandle, _icon_theme: DesktopIco
 pub(crate) fn apply_desktop_settings(app: &tauri::AppHandle, desktop_settings: &DesktopSettings) -> tauri::Result<()> {
     apply_debug_log_level(desktop_settings.debug_logging_enabled);
     apply_desktop_icon_theme(app, desktop_settings.icon_theme)?;
+    #[cfg(desktop)]
     if should_setup_desktop_tray(std::env::consts::OS, desktop_settings.show_tray_icon, linux_appindicator_available())
     {
         if let Some(tray) = app.tray_by_id(DESKTOP_TRAY_ID) {
@@ -1405,6 +1436,7 @@ fn run_shutdown_on_dedicated_thread(shutdown: impl FnOnce() + Send + 'static) ->
         .map_err(|_| "runtime shutdown thread panicked".to_string())
 }
 
+#[cfg(desktop)]
 pub(crate) fn cleanup_before_updater_forced_exit(app_handle: &tauri::AppHandle) {
     #[cfg(target_os = "macos")]
     window_state_guard::save_current_main_window_geometry(app_handle);
@@ -2238,14 +2270,23 @@ pub fn run() {
 
     let startup_begin = Instant::now();
 
-    let default_data_dir = dirs::data_dir().expect("Failed to resolve app data dir").join(&context.config().identifier);
-    let mut data_dir_resolution = data_dir::resolve_data_dir_with_mode(default_data_dir);
-    data_dir_resolution.prepare().expect("Failed to prepare app data dir");
-    let instance_secret = data_dir_resolution.single_instance_secret();
-    let window_state_filename = if data_dir_resolution.uses_custom_data_dir() {
-        data_dir_resolution.data_dir.join(tauri_plugin_window_state::DEFAULT_FILENAME).to_string_lossy().into_owned()
-    } else {
-        tauri_plugin_window_state::DEFAULT_FILENAME.to_owned()
+    #[cfg(desktop)]
+    let (data_dir_resolution, instance_secret, window_state_filename) = {
+        let default_data_dir =
+            dirs::data_dir().expect("Failed to resolve app data dir").join(&context.config().identifier);
+        let mut data_dir_resolution = data_dir::resolve_data_dir_with_mode(default_data_dir);
+        data_dir_resolution.prepare().expect("Failed to prepare app data dir");
+        let instance_secret = data_dir_resolution.single_instance_secret();
+        let window_state_filename = if data_dir_resolution.uses_custom_data_dir() {
+            data_dir_resolution
+                .data_dir
+                .join(tauri_plugin_window_state::DEFAULT_FILENAME)
+                .to_string_lossy()
+                .into_owned()
+        } else {
+            tauri_plugin_window_state::DEFAULT_FILENAME.to_owned()
+        };
+        (data_dir_resolution, instance_secret, window_state_filename)
     };
 
     let builder = register_deep_link_state(tauri::Builder::default())
@@ -2257,6 +2298,7 @@ pub fn run() {
         // through this scheme; see plugin_ui_protocol.rs.
         .register_asynchronous_uri_scheme_protocol(plugin_ui_protocol::PLUGIN_UI_SCHEME, plugin_ui_protocol::handle);
 
+    #[cfg(desktop)]
     let builder = if should_enable_single_instance(cfg!(debug_assertions)) {
         builder.plugin(tauri_plugin_single_instance::Builder::new().secret(instance_secret).callback(|app, args, cwd| {
             let app_open_requested = args.iter().any(|arg| commands::deep_link::is_app_open_deep_link(arg));
@@ -2297,8 +2339,10 @@ pub fn run() {
         builder
     };
 
+    let builder = builder.plugin(tauri_plugin_opener::init());
+
+    #[cfg(desktop)]
     let builder = builder
-        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
@@ -2310,7 +2354,8 @@ pub fn run() {
                 // issue #13168.
                 .skip_initial_state("main")
                 .build(),
-        );
+        )
+        .manage(data_dir_resolution);
 
     // macOS app menu (Cmd+Q / Dock Quit). Skip on Linux/Windows so an empty menu bar
     // is not installed where there was none before.
@@ -2330,7 +2375,6 @@ pub fn run() {
     });
 
     builder
-        .manage(data_dir_resolution)
         .manage(CloseBehaviorState::new())
         .manage(WindowOwnershipState::new())
         .manage(workspace_session::WorkspaceSessionState::default())
@@ -2385,6 +2429,16 @@ pub fn run() {
             }
 
             append_startup_probe("resolving app data dir");
+            #[cfg(mobile)]
+            {
+                let default_data_dir = app
+                    .path()
+                    .app_data_dir()
+                    .expect("Failed to resolve mobile app data dir");
+                let mut mobile_resolution = data_dir::resolve_data_dir_with_mode(default_data_dir);
+                mobile_resolution.prepare().expect("Failed to prepare mobile app data dir");
+                app.manage(mobile_resolution);
+            }
             let data_dir_resolution = app.state::<data_dir::DataDirResolution>();
             let data_dir = data_dir_resolution.data_dir.clone();
             let portable_mode = data_dir_resolution.is_portable_mode();
@@ -2410,6 +2464,10 @@ pub fn run() {
                     .await
                     .expect("Failed to open storage")
                     .with_desktop_credential_recovery();
+                #[cfg(mobile)]
+                {
+                    s = s.with_secret_key_policy(SecretKeyPolicy::ManagedDataDir);
+                }
                 if portable_mode {
                     s = s.with_secret_key_policy(SecretKeyPolicy::ManagedDataDir);
                     match s.prepare_portable_secret_key().await {
@@ -2611,6 +2669,7 @@ pub fn run() {
             ));
 
             prepare_main_window_for_display(app.handle());
+            #[cfg(desktop)]
             if should_setup_desktop_tray(
                 std::env::consts::OS,
                 desktop_settings.show_tray_icon,
@@ -2644,6 +2703,7 @@ pub fn run() {
             // granted as themselves and expand to their contained files at
             // open time. Renderer-side drop events stay display-only; they
             // cannot mint file access.
+            #[cfg(desktop)]
             if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
                 let dropped: Vec<String> = paths
                     .iter()
@@ -2718,7 +2778,16 @@ pub fn run() {
                     std::env::consts::OS,
                     window.label(),
                     close_behavior.as_ref().is_some_and(|state| state.is_frontend_ready()),
-                    app.tray_by_id(DESKTOP_TRAY_ID).is_some(),
+                    {
+                        #[cfg(desktop)]
+                        {
+                            app.tray_by_id(DESKTOP_TRAY_ID).is_some()
+                        }
+                        #[cfg(mobile)]
+                        {
+                            false
+                        }
+                    },
                 );
                 let has_other_workspaces = !other_workspace_window_labels(app, window.label()).is_empty();
                 if !should_hide_window_on_close(std::env::consts::OS) && !linux_tray_close && !has_other_workspaces {

@@ -76,9 +76,15 @@ pub mod task_history;
 pub mod text_export;
 pub mod transfer;
 pub mod tunnel_profiles;
+#[cfg(desktop)]
 pub mod update;
+#[cfg(desktop)]
 mod update_cache;
+#[cfg(desktop)]
 mod update_portable;
+#[cfg(mobile)]
+#[path = "update_noop.rs"]
+pub mod update;
 pub mod user_skills;
 pub mod vector_cmd;
 pub mod window_controls;

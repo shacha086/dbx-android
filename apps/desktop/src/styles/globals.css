@@ -3199,3 +3199,70 @@ html.dbx-bg-active .cm-gutters.cm-gutters-scrolled-x {
 html.dark .dbx-panel {
   border-color: color-mix(in srgb, rgb(104 112 126) 40%, var(--background));
 }
+
+/* Mobile / Android Tauri shell refinements: preserve DBX's native workbench visual
+ * language (tokens, borders, muted toolbar, sharp hierarchy) while adjusting safe-area
+ * insets, touch targets, drawer overlays, and dialog bounds for narrow touch screens. */
+[data-mobile-shell="true"] {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[data-mobile-shell="true"] .app-toolbar {
+  height: 44px;
+  padding-left: 6px;
+  padding-right: 6px;
+  gap: 2px;
+}
+
+[data-mobile-shell="true"] .app-toolbar button,
+[data-mobile-shell="true"] .app-toolbar .app-toolbar-more {
+  min-height: 36px;
+  min-width: 36px;
+}
+
+[data-mobile-shell="true"] .app-panel-gutter {
+  padding: 2px;
+  gap: 2px;
+}
+
+[data-mobile-shell="true"] .dbx-mobile-right-drawer {
+  position: absolute !important;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(92vw, 420px) !important;
+  max-width: calc(100vw - 1.5rem) !important;
+  min-width: 0 !important;
+  z-index: 30;
+  box-shadow: -8px 0 24px rgb(0 0 0 / 0.16);
+}
+
+html.dark [data-mobile-shell="true"] .dbx-mobile-right-drawer {
+  box-shadow: -8px 0 28px rgb(0 0 0 / 0.42);
+}
+
+[data-mobile-shell="true"] .dbx-mobile-right-drawer > .panel-resize-handle {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  [role="dialog"] {
+    max-width: calc(100vw - 1rem) !important;
+    max-height: 90dvh;
+  }
+
+  .app-tab-bar-scroll,
+  [data-mobile-shell="true"] .app-toolbar {
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  [data-mobile-shell="true"] .cm-editor {
+    font-size: max(13px, var(--dbx-editor-font-size, 13px));
+  }
+}

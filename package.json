@@ -48,6 +48,11 @@
     "test:watch": "vitest",
     "preview": "vite preview --config apps/desktop/vite.config.ts",
     "tauri": "tauri",
+    "android:init": "tauri android init && node scripts/android-post-init.mjs",
+    "android:post-init": "node scripts/android-post-init.mjs",
+    "android:dev": "tauri android dev -- --no-default-features --features android",
+    "android:build": "tauri android build --apk -- --no-default-features --features android",
+    "android:build:arm64": "tauri android build --apk --target aarch64 -- --no-default-features --features android",
     "prepare": "husky"
   },
   "dependencies": {

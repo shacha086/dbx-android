@@ -1,0 +1,145 @@
+name: Android APK Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Android ABI target"
+        type: choice
+        default: aarch64
+        options:
+          - aarch64
+          - universal
+  push:
+    branches: [ main ]
+    paths:
+      - "apps/desktop/**"
+      - "src-tauri/**"
+      - "crates/**"
+      - "scripts/android-post-init.mjs"
+      - ".github/workflows/android-build.yml"
+
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      NDK_VERSION: 27.2.12479018
+      NPM_CONFIG_LOGLEVEL: error
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.4
+          cache: pnpm
+
+      - name: Install Rust and Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - name: Cache Cargo and Gradle
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Ensure Android NDK and build tools
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;${NDK_VERSION}"
+          echo "NDK_HOME=${ANDROID_HOME}/ndk/${NDK_VERSION}" >> "${GITHUB_ENV}"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/${NDK_VERSION}" >> "${GITHUB_ENV}"
+
+      - name: Install frontend dependencies
+        run: pnpm --filter dbx... install --frozen-lockfile
+
+      - name: Initialize Tauri Android project
+        run: |
+          if [ ! -d "src-tauri/gen/android" ]; then
+            pnpm exec tauri android init --ci
+          fi
+          node scripts/android-post-init.mjs
+
+      - name: Build Android APK
+        run: |
+          TARGET="${{ github.event.inputs.target || 'aarch64' }}"
+          if [ "${TARGET}" = "universal" ]; then
+            pnpm exec tauri android build --apk -- --no-default-features --features android
+          else
+            pnpm exec tauri android build --apk --target "${TARGET}" -- --no-default-features --features android
+          fi
+
+      - name: Sign APK (release keystore if configured, otherwise debug keystore)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          mkdir -p dist-android
+          APKSIGNER="${ANDROID_HOME}/build-tools/35.0.0/apksigner"
+          ZIPALIGN="${ANDROID_HOME}/build-tools/35.0.0/zipalign"
+
+          if [ -n "${KEYSTORE_BASE64}" ]; then
+            echo "${KEYSTORE_BASE64}" | base64 -d > /tmp/release.jks
+            KS="/tmp/release.jks"
+            KS_PASS="${KEYSTORE_PASSWORD}"
+            KS_ALIAS="${KEY_ALIAS}"
+            K_PASS="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+          else
+            keytool -genkeypair -v \
+              -keystore /tmp/debug.jks \
+              -storepass android -keypass android \
+              -alias dbxdebug \
+              -keyalg RSA -keysize 2048 -validity 3650 \
+              -dname "CN=DBX Android, OU=Dev, O=DBX, L=Unknown, ST=Unknown, C=US"
+            KS="/tmp/debug.jks"
+            KS_PASS="android"
+            KS_ALIAS="dbxdebug"
+            K_PASS="android"
+          fi
+
+          find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | while read -r apk; do
+            base="$(basename "${apk}" .apk)"
+            aligned="/tmp/${base}-aligned.apk"
+            out="dist-android/${base}-signed.apk"
+            "${ZIPALIGN}" -f -p 4 "${apk}" "${aligned}"
+            "${APKSIGNER}" sign \
+              --ks "${KS}" \
+              --ks-pass "pass:${KS_PASS}" \
+              --ks-key-alias "${KS_ALIAS}" \
+              --key-pass "pass:${K_PASS}" \
+              --out "${out}" \
+              "${aligned}"
+            "${APKSIGNER}" verify "${out}"
+          done
+          ls -lh dist-android/
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbx-android-apk
+          path: dist-android/*.apk
+          if-no-files-found: error

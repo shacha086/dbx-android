@@ -251,7 +251,10 @@ pub fn mark_frontend_ready(app: AppHandle, window: Window) -> Result<(), String>
     let state =
         app.try_state::<CloseBehaviorState>().ok_or_else(|| "close behavior state is unavailable".to_string())?;
     state.set_frontend_ready(true);
+    #[cfg(desktop)]
     let main_window_visible = app.get_webview_window("main").is_some_and(|window| window.is_visible().unwrap_or(false));
+    #[cfg(mobile)]
+    let main_window_visible = true;
     clear_startup_probe_after_frontend_ready(main_window_visible);
     if let Some(id) = app.state::<crate::workspace_session::WorkspaceSessionState>().pending_for(window.label()) {
         crate::workspace_session::send_quit_request(&app, &id, window.label());
@@ -279,6 +282,7 @@ pub async fn complete_window_close(app: AppHandle, window: Window) -> Result<(),
     }
     // `close` emits CloseRequested again. The close has already been confirmed
     // by this window's frontend, so destroy it without re-entering that flow.
+    #[cfg(desktop)]
     window.destroy().map_err(|err| format!("failed to close workspace window: {err}"))?;
     if let Some(state) = app.try_state::<Arc<AppState>>() {
         let _guard = detached_tabs_lock().lock().await;

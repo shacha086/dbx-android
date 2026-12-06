@@ -96,9 +96,12 @@ pub(crate) fn quit_window_labels(app: &AppHandle) -> Vec<String> {
 
 pub(crate) fn send_quit_request<R: tauri::Runtime>(app: &tauri::AppHandle<R>, id: &str, label: &str) {
     if let Some(window) = app.get_webview_window(label) {
-        let _ = window.show();
-        let _ = window.unminimize();
-        let _ = window.set_focus();
+        #[cfg(desktop)]
+        {
+            let _ = window.show();
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+        }
         let _ = app.emit_to(
             EventTarget::webview_window(label),
             "dbx-app-close-requested",

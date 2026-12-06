@@ -25,5 +25,11 @@ pub fn relaunch_app(app: tauri::AppHandle) {
             }
         }
     }
+    #[cfg(desktop)]
     app.request_restart();
+    #[cfg(mobile)]
+    {
+        let _ = app;
+        log::info!("relaunch_app is a no-op on mobile targets");
+    }
 }
