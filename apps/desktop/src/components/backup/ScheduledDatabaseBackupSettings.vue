@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { isTauriRuntime } from "@/lib/backend/tauriRuntime";
+import { isAndroidTauriRuntime } from "@/lib/backend/mobileRuntime";
 import { useI18n } from "vue-i18n";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -69,6 +70,7 @@ const {
 const desktop = isTauriRuntime();
 const backgroundEnabled = ref(false);
 const backgroundBusy = ref(false);
+const canEnableBackground = desktop && !isAndroidTauriRuntime();
 onMounted(async () => {
   try {
     backgroundEnabled.value = (await api.databaseBackupBackground()).enabled;
@@ -939,7 +941,7 @@ async function restoreBackup(run: DatabaseBackupRun, file: DatabaseBackupFile) {
         <p class="text-xs text-muted-foreground">{{ heartbeat ? t("databaseBackup.workerLastSeen", { time: formatDate(heartbeat) }) : t("databaseBackup.workerStarting") }}</p>
         <p v-if="destinationRoot" class="break-all text-xs text-muted-foreground">{{ t("databaseBackup.serverDestination", { path: destinationRoot }) }}</p>
       </div>
-      <Switch v-if="desktop" :model-value="backgroundEnabled" :disabled="backgroundBusy" :aria-label="t('databaseBackup.backgroundWorker')" @update:model-value="changeBackground" />
+      <Switch v-if="canEnableBackground" :model-value="backgroundEnabled" :disabled="backgroundBusy" :aria-label="t('databaseBackup.backgroundWorker')" @update:model-value="changeBackground" />
     </div>
     <p v-if="backupError" class="break-words text-sm text-destructive">{{ backupError }}</p>
     <div class="overflow-hidden rounded-md border border-border/70">

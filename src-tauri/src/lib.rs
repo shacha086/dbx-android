@@ -1,3 +1,4 @@
+#[cfg_attr(target_os = "android", path = "background_backup_android.rs")]
 mod background_backup;
 mod commands;
 mod data_dir;

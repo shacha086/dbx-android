@@ -43,7 +43,7 @@ if (!fs.existsSync(androidRoot)) {
 
 // 1. Patch AndroidManifest.xml
 if (fs.existsSync(manifestPath)) {
-  let manifest = fs.read_text ? fs.read_text(manifestPath) : fs.readFileSync(manifestPath, "utf8");
+  let manifest = fs.readFileSync(manifestPath, "utf8");
 
   if (!manifest.includes("android.permission.ACCESS_NETWORK_STATE")) {
     manifest = manifest.replace(
@@ -52,12 +52,13 @@ if (fs.existsSync(manifestPath)) {
     );
   }
 
-  if (!manifest.includes('android:usesCleartextTraffic="true"')) {
-    manifest = manifest.replace(
-      /<application\b/,
-      `<application\n        android:usesCleartextTraffic="true"`,
-    );
-  }
+  // Tauri also emits a placeholder for this flag. Replacing it avoids a
+  // duplicate XML attribute when adding DBX's LAN cleartext policy.
+  manifest = manifest.replace(/<application\b[^>]*>/, (tag) =>
+    tag
+      .replace(/\s+android:usesCleartextTraffic\s*=\s*(?:"[^"]*"|'[^']*')/g, "")
+      .replace("<application", '<application\n        android:usesCleartextTraffic="true"'),
+  );
 
   if (!manifest.includes("android:windowSoftInputMode=")) {
     manifest = manifest.replace(

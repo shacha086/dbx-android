@@ -9,7 +9,7 @@ DBX Android reuses the existing Vue 3 frontend (`apps/desktop`) and Rust databas
   ```bash
   rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
   ```
-- Java 17, Android SDK (API 35), and Android NDK (`27.2.12479018` recommended)
+- Java 17, Android SDK (API 36), and Android NDK (`27.2.12479018` recommended)
 - Environment variables `JAVA_HOME`, `ANDROID_HOME`, and `NDK_HOME` configured
 
 ## Local Build
@@ -35,3 +35,5 @@ Push to `main` or manually trigger **Android APK Build** (`.github/workflows/and
 - **Feature set (`android`)**: Built with `--no-default-features --features android` (`sqlite-bundled`, `mq-admin`, `dynamodb`, `sqlserver-native-attention`), excluding desktop-only crates (`duckdb-sidecar`, `os-keyring`, `system-fonts`, `tauri-plugin-updater`, `tauri-plugin-window-state`, `tauri-plugin-single-instance`, `tauri-plugin-shell`).
 - **Local storage & encryption**: Uses Android's app-private `app_data_dir` and `SecretKeyPolicy::ManagedDataDir` (`.dbx/secret.key` inside app sandbox storage).
 - **Mobile layout**: Preserves DBX's native workbench visual language while adapting safe-area insets (`viewport-fit=cover`), touch target sizes, single-column overlay drawers for left/right panels, Android hardware Back navigation (`dbx:android-back`), and `adjustResize` soft-keyboard handling.
+
+- **Scheduled backups**: Android runs the backup worker while the app process is alive. Desktop service registration is not available on Android; schedules do not run after Android stops the app process.
