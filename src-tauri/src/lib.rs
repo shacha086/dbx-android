@@ -2170,7 +2170,8 @@ mod tests {
 #[cfg(target_os = "android")]
 #[inline(never)]
 fn invoke_android_connect_db(invoke: tauri::ipc::Invoke<tauri::Wry>) -> bool {
-    let handler = tauri::generate_handler![commands::connection::connect_db];
+    let handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool =
+        tauri::generate_handler![commands::connection::connect_db];
     handler(invoke)
 }
 
