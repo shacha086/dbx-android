@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useWorkbenchTabLayout } from "./compactWorkbench";
 import { computed, inject, onUnmounted, ref, watch, type CSSProperties } from "vue";
 import { useI18n } from "vue-i18n";
 import { AlertTriangle } from "@lucide/vue";
@@ -46,12 +47,13 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const queryStore = useQueryStore();
 const settingsStore = useSettingsStore();
+const { placement: tabPlacement } = useWorkbenchTabLayout(() => settingsStore.editorSettings.tabPlacement);
 const tabBarPortal = inject(GROUP_TAB_BAR_PORTAL, null);
 const tabWindowTransfer = inject(TAB_WINDOW_TRANSFER, null);
 const visibleTabWindowPreview = computed(() => tabWindowTransfer?.visibleTabWindowPreview.value);
-const isVerticalLayout = computed(() => ["left", "right"].includes(settingsStore.editorSettings.tabPlacement));
+const isVerticalLayout = computed(() => ["left", "right"].includes(tabPlacement.value));
 const layoutClass = computed(() => {
-  switch (settingsStore.editorSettings.tabPlacement) {
+  switch (tabPlacement.value) {
     case "bottom":
       return "flex-col-reverse";
     case "left":

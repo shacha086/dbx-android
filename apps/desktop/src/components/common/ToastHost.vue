@@ -10,7 +10,7 @@ const newestFirst = computed(() => [...persistentMessages.value].reverse());
 </script>
 
 <template>
-  <div class="pointer-events-none fixed bottom-6 inset-x-0 z-99999 mx-auto flex w-[90vw] max-w-3xl flex-col items-center gap-2">
+  <div data-toast-host class="pointer-events-none fixed bottom-6 inset-x-0 z-99999 mx-auto flex w-[90vw] max-w-3xl flex-col items-center gap-2">
     <div v-if="persistentMessages.length" class="pointer-events-auto flex max-h-[50vh] w-full flex-col gap-2 overflow-y-auto">
       <div v-for="entry in newestFirst" :key="entry.id" :role="entry.loading ? 'status' : 'alert'" class="flex w-full shrink-0 items-start gap-3 rounded-lg bg-foreground px-4 py-2 text-sm text-background-solid shadow-lg">
         <Loader2 v-if="entry.loading" class="mt-0.5 h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />

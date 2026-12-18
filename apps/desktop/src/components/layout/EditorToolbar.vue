@@ -663,6 +663,7 @@ defineExpose({
             size="icon"
             class="h-6 w-6"
             :class="executeButtonClass"
+            :aria-label="activeTab.isExecuting ? t('toolbar.stopQuery') : executeShortcutTooltip"
             :disabled="activeTab.isCancelling || activeTab.isExplaining || (!activeTab.isExecuting && !hasExecutableSql)"
             @mousedown.prevent="onExecutePointerDown"
             @click="onExecuteClick"

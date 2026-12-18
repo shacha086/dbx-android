@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useWorkbenchTabLayout } from "./compactWorkbench";
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, useAttrs, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { FocusScope } from "reka-ui";
@@ -121,7 +122,8 @@ defineExpose({
 const { t } = useI18n();
 const queryStore = useQueryStore();
 const settingsStore = useSettingsStore();
-const isVerticalTabLayout = computed(() => settingsStore.editorSettings.tabPlacement === "left" || settingsStore.editorSettings.tabPlacement === "right");
+const { placement: tabPlacement } = useWorkbenchTabLayout(() => settingsStore.editorSettings.tabPlacement);
+const isVerticalTabLayout = computed(() => tabPlacement.value === "left" || tabPlacement.value === "right");
 const verticalTabsWithSuppressedContent = computed(() => props.contentSuppressed && isVerticalTabLayout.value);
 const globalTabBarPortal = inject(GROUP_TAB_BAR_PORTAL, null);
 const workspaceTabBarPortal = createGroupTabBarPortal(isVerticalTabLayout);
@@ -432,7 +434,7 @@ function handleFocusErrorOffset(tabId: string, offset: number): boolean {
 <template>
   <div
     class="sql-editor-workspace relative flex min-h-0 min-w-0 overflow-hidden"
-    :class="[verticalTabsWithSuppressedContent ? 'h-full flex-none' : contentSuppressed ? 'h-auto' : 'h-full flex-1', workspaceClass, settingsStore.editorSettings.tabPlacement === 'right' ? 'flex-row-reverse' : 'flex-row']"
+    :class="[verticalTabsWithSuppressedContent ? 'h-full flex-none' : contentSuppressed ? 'h-auto' : 'h-full flex-1', workspaceClass, tabPlacement === 'right' ? 'flex-row-reverse' : 'flex-row']"
   >
     <div v-show="isVerticalTabLayout && showTabNavigation !== false" data-workspace-tab-navigation class="flex min-h-0 shrink-0 flex-col overflow-hidden" :style="tabNavigationStyle">
       <div v-for="group in queryStore.groups" :key="group.id" :ref="(element) => setTabBarTarget(group.id, element)" :data-workspace-tab-target="group.id" class="flex min-h-0 min-w-0 flex-1" @pointerdown.capture="queryStore.focusGroup(group.id)" @focusin="queryStore.focusGroup(group.id)" />

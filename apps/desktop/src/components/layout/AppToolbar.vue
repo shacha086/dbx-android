@@ -5,6 +5,8 @@ import { useI18n } from "vue-i18n";
 import { invoke } from "@tauri-apps/api/core";
 import {
   ChevronsRight,
+  Ellipsis,
+  PanelLeft,
   DatabaseZap,
   FilePlus2,
   FolderOpen,
@@ -63,6 +65,8 @@ const GithubIcon = {
 };
 
 const props = defineProps<{
+  compact?: boolean;
+  sidebarExpanded?: boolean;
   isDark: boolean;
   themeMode: AppThemeMode;
   workspaceWindowLabel?: string;
@@ -603,7 +607,7 @@ async function settleRightOverflow() {
 }
 
 function scheduleToolbarLayout() {
-  if (toolbarLayoutRaf) return;
+  if (props.compact || toolbarLayoutRaf) return;
   toolbarLayoutRaf = requestAnimationFrame(() => {
     toolbarLayoutRaf = 0;
     checkToolbarWidth();
@@ -673,7 +677,7 @@ watch(
   { flush: "post" },
 );
 watch(() => settingsStore.editorSettings.webLogoPosition, resetToolbarMeasurement, { flush: "post" });
-watch(() => props.showSidebarExpand, resetToolbarMeasurement, { flush: "post" });
+watch(() => [props.showSidebarExpand, props.compact], resetToolbarMeasurement, { flush: "post" });
 watch(() => settingsStore.editorSettings.uiFontFamily, resetToolbarMeasurement, { flush: "post" });
 watch(
   () => settingsStore.editorSettings.uiScale,
@@ -867,6 +871,15 @@ const showMoreDropdown = computed(() => moreItems.value.length > 0);
 
 const collapsedItems = computed(() => buildToolbarMenuItems(true));
 
+const compactItems = computed<ToolbarMenuItem[]>(() => [
+  ...(props.canNewQuery ? [{ value: "new-connection", label: t("toolbar.newConnection"), icon: DatabaseZap, action: () => emit("new-connection") }] : []),
+  ...collapsedItems.value.filter(({ value }) => !value.startsWith("right-") && !["new-connection", "new-query", "settings"].includes(value)),
+  ...collapsibleRightItemDefs.value.filter(({ key }) => key !== "exportProgress").map(({ key, ...item }) => ({ ...item, value: `right-${key}` })),
+]);
+function runCompactItem(value: string) {
+  compactItems.value.find((item) => item.value === value)?.action();
+}
+
 function runMoreItem(value: string) {
   const item = moreItems.value.find((i) => i.value === value);
   item?.action();
@@ -910,7 +923,26 @@ function setSqlLibraryMorphToBookmarkRef(el: unknown): void {
 </script>
 
 <template>
-  <div ref="toolbarEl" class="app-toolbar h-10 flex items-center gap-1 px-2 border-b bg-muted/30 shrink-0 overflow-hidden" :style="toolbarStyle" :data-right-toolbar-labels="effectiveRightToolbarLabels" :data-tauri-drag-region="isDesktop ? '' : undefined" @dblclick="onToolbarDblClick">
+  <div v-if="compact" data-compact-toolbar class="dbx-compact-toolbar">
+    <Button v-if="showSidebarExpand || sidebarExpanded" variant="ghost" size="icon" :aria-label="t(sidebarExpanded ? 'sidebar.collapse' : 'sidebar.expand')" :aria-expanded="sidebarExpanded" @click="emit('expand-sidebar')">
+      <PanelLeft class="size-5" />
+    </Button>
+    <Button v-if="canNewQuery" variant="ghost" size="icon" :aria-label="t('toolbar.newQuery')" @click="emit('new-query')">
+      <FilePlus2 class="size-5" />
+    </Button>
+    <Button v-else variant="ghost" size="icon" :aria-label="t('toolbar.newConnection')" @click="emit('new-connection')">
+      <DatabaseZap class="size-5" />
+    </Button>
+    <ExportProgressPopover v-if="toolbarItems.exportProgress !== false" />
+    <PluginShortcutToolbar v-if="showPluginCenterShortcuts || (settingsStore.editorSettings.pluginShortcuts.enabled && settingsStore.editorSettings.pluginShortcuts.position === 'toolbar')" dropdown-only />
+    <Button variant="ghost" size="icon" :aria-label="t('settings.title')" :aria-pressed="showSettingsPage" @click="emit('open-settings')">
+      <Settings class="size-5" />
+    </Button>
+    <LightDropdown model-value="" :items="compactItems" :aria-label="t('common.more')" trigger-class="dbx-compact-more" content-class="dbx-compact-menu" :show-trigger-label="false" :show-chevron="false" align="end" side="top" check-position="none" max-height="min(480px, max(44px, calc(var(--dbx-viewport-height) - 72px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))))" @update:model-value="runCompactItem">
+      <template #trigger-icon><Ellipsis class="size-5" /></template>
+    </LightDropdown>
+  </div>
+  <div v-show="!compact" ref="toolbarEl" class="app-toolbar h-10 flex items-center gap-1 px-2 border-b bg-muted/30 shrink-0 overflow-hidden" :style="toolbarStyle" :data-right-toolbar-labels="effectiveRightToolbarLabels" :data-tauri-drag-region="isDesktop ? '' : undefined" @dblclick="onToolbarDblClick">
     <a
       v-if="!isDesktop && webLogoPosition === 'left'"
       href="https://dbxio.com"
@@ -1256,8 +1288,8 @@ function setSqlLibraryMorphToBookmarkRef(el: unknown): void {
     >
 
     <WindowControls v-if="showControls" :is-maximized="isMaximized" @minimize="minimize" @toggle-maximize="toggleMaximize" @close="close" />
-    <RecentClosedTabsDialog v-if="showRecentClosedTabs" v-model:open="showRecentClosedTabs" />
   </div>
+  <RecentClosedTabsDialog v-if="showRecentClosedTabs" v-model:open="showRecentClosedTabs" />
 </template>
 
 <style scoped>

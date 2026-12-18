@@ -11885,7 +11885,7 @@ function openExternalUrl(url: string) {
         </div>
 
         <DialogFooter class="connection-dialog-footer flex min-w-0 shrink-0 items-center gap-2 sm:flex-nowrap">
-          <div class="connection-dialog-test-status mr-auto flex min-w-0 flex-1 basis-0 items-center gap-2 overflow-hidden">
+          <div :data-connection-has-status="Boolean(testResult || pluginActionStatus)" class="connection-dialog-test-status mr-auto flex min-w-0 flex-1 basis-0 items-center gap-2 overflow-hidden">
             <Button v-if="!editingId" variant="outline" class="shrink-0" :disabled="isSaving || isTestingSshTunnel" @click="backToDatabasePicker">
               <ArrowLeft class="h-4 w-4" />
               {{ t("connection.back") }}
@@ -11927,12 +11927,14 @@ function openExternalUrl(url: string) {
               <ListFilter v-else class="mr-1.5 h-4 w-4" />
               {{ visibleSchemaSummary }}
             </Button>
-            <Button variant="outline" class="shrink-0" :disabled="isTesting || isTestingSshTunnel || isSaving || !!sqlServerAuthError" @click="testConnection">
-              {{ isTesting ? t("connection.testing") : t("connection.test") }}
-            </Button>
-            <Button class="shrink-0" @click="save()" :disabled="isSaving || isTestingSshTunnel || !hasRequiredConnectionTarget || !!sqlServerAuthError">
-              {{ isSaving ? t("common.loading") : editingId || isJdbcConnection ? t("connection.save") : t("connection.saveAndConnect") }}
-            </Button>
+            <div class="connection-primary-actions contents">
+              <Button variant="outline" class="shrink-0" :disabled="isTesting || isTestingSshTunnel || isSaving || !!sqlServerAuthError" @click="testConnection">
+                {{ isTesting ? t("connection.testing") : t("connection.test") }}
+              </Button>
+              <Button class="shrink-0" @click="save()" :disabled="isSaving || isTestingSshTunnel || !hasRequiredConnectionTarget || !!sqlServerAuthError">
+                {{ isSaving ? t("common.loading") : editingId || isJdbcConnection ? t("connection.save") : t("connection.saveAndConnect") }}
+              </Button>
+            </div>
           </template>
         </DialogFooter>
       </template>

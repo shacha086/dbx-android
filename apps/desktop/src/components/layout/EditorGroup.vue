@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useWorkbenchTabLayout } from "./compactWorkbench";
 import { computed, inject, ref, useAttrs } from "vue";
 import { useI18n } from "vue-i18n";
 import { useConnectionStore } from "@/stores/connectionStore";
@@ -122,6 +123,7 @@ const { t } = useI18n();
 const connectionStore = useConnectionStore();
 const queryStore = useQueryStore();
 const settingsStore = useSettingsStore();
+const { placement: tabPlacement } = useWorkbenchTabLayout(() => settingsStore.editorSettings.tabPlacement);
 const { toast } = useToast();
 const toolbar = inject(EDITOR_TOOLBAR_ACTIONS, createNoopEditorToolbarActions());
 const tabBarPortal = inject(GROUP_TAB_BAR_PORTAL, null);
@@ -164,7 +166,7 @@ const isGroupStickyManualTransaction = computed(() => usesProvenReadOnlyStickyTr
 // tabPlacement drives each pane's own bar position: the strip sits above,
 // below, left, or right of the pane's content, uniformly across panes.
 const groupLayoutClass = computed(() => {
-  switch (settingsStore.editorSettings.tabPlacement) {
+  switch (tabPlacement.value) {
     case "bottom":
       return "flex-col-reverse";
     case "left":

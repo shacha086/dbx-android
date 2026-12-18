@@ -3266,3 +3266,215 @@ html.dark [data-mobile-shell="true"] .dbx-mobile-right-drawer {
     font-size: max(13px, var(--dbx-editor-font-size, 13px));
   }
 }
+
+/* Phone workbench: reserve the canvas for work, not desktop chrome. */
+html[data-dbx-compact] {
+  --dbx-viewport-height: var(--dbx-compact-height, min(100vh, 100dvh));
+}
+
+html[data-dbx-compact] .dbx-app-root {
+  top: var(--dbx-compact-top, 0px);
+  bottom: auto;
+  height: var(--dbx-viewport-height);
+}
+
+[data-compact-workbench] {
+  --dbx-drawer-width: min(24rem, calc(100% - 1.5rem));
+  height: 100%;
+}
+
+[data-compact-workbench] .dbx-compact-toolbar {
+  order: 1;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px 4px;
+  border-top: 1px solid var(--border);
+  background: var(--background);
+}
+
+.dbx-compact-toolbar :is(button, .dbx-compact-more) {
+  box-sizing: border-box;
+  inline-size: 44px;
+  block-size: 44px;
+  max-inline-size: 100%;
+  padding: 0;
+  flex: 0 1 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  touch-action: manipulation;
+}
+
+.dbx-compact-toolbar button[aria-expanded="true"],
+.dbx-compact-toolbar button[aria-pressed="true"],
+.dbx-compact-toolbar button:active {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.dbx-compact-menu {
+  min-inline-size: min(220px, calc(100vw - 16px));
+  max-inline-size: calc(100vw - 16px);
+  overscroll-behavior: contain;
+}
+
+.dbx-compact-menu button[role^="menuitem"] {
+  min-block-size: 44px;
+}
+
+[data-compact-workbench] .dbx-mobile-right-drawer {
+  width: var(--dbx-drawer-width) !important;
+  max-width: 100% !important;
+}
+
+[data-compact-workbench] [data-sidebar-reveal-panel] {
+  width: var(--dbx-drawer-width);
+  inset: 0 auto 0 0;
+  border-radius: 0;
+}
+
+[data-compact-workbench] .app-tab-pill {
+  min-block-size: 40px;
+}
+
+[data-compact-workbench] .app-tab-scroll {
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+html[data-dbx-compact] [data-slot="dialog-positioner"] {
+  inset: var(--dbx-compact-top, 0px) 0 auto !important;
+  height: var(--dbx-viewport-height) !important;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)) !important;
+}
+
+html[data-dbx-compact] [data-slot="dialog-content"] {
+  min-inline-size: 0 !important;
+  max-inline-size: 100% !important;
+  max-block-size: 100%;
+}
+
+html[data-dbx-compact] :is(.dbx-form-dialog, .connection-dialog-content) {
+  overscroll-behavior: contain;
+}
+
+html[data-dbx-compact] [data-slot="dialog-footer"] button {
+  min-block-size: 44px;
+}
+
+[data-compact-workbench] :is(.welcome-intro, .welcome-content) {
+  justify-content: flex-start;
+  padding: 16px 12px;
+  gap: 12px;
+}
+
+[data-compact-workbench] .welcome-intro-hero {
+  padding: 20px 14px;
+}
+
+[data-compact-workbench] [data-welcome-screen] button {
+  min-block-size: 44px;
+}
+
+[data-compact-workbench] .app-editor-toolbar {
+  min-block-size: 42px;
+  padding-inline: 4px;
+}
+
+[data-compact-workbench] .app-editor-toolbar button[aria-label] {
+  min-block-size: 34px;
+}
+
+html[data-dbx-compact] .connection-dialog-content .connection-dialog-footer {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 6px;
+  padding-block: 8px;
+  padding-inline: 12px;
+}
+
+html[data-dbx-compact] .connection-dialog-footer > button,
+html[data-dbx-compact] .connection-primary-actions > button {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  white-space: normal;
+  line-height: 1.2;
+}
+
+html[data-dbx-compact] .connection-primary-actions,
+html[data-dbx-compact] .connection-dialog-test-status[data-connection-has-status="true"] {
+  grid-column: 1 / -1;
+}
+
+html[data-dbx-compact] .connection-primary-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 6px;
+}
+
+html[data-dbx-compact] .connection-dialog-test-status {
+  margin-inline-end: 0;
+}
+
+html[data-dbx-compact] .connection-dialog-test-status[data-connection-has-status="false"] > button {
+  width: 100%;
+}
+
+html[data-dbx-compact] .connection-dialog-footer > button:only-of-type:not(:has(~ .connection-primary-actions)) {
+  grid-column: 1 / -1;
+}
+
+html[data-dbx-compact] .connection-dialog-test-status:empty {
+  display: none;
+}
+
+html[data-dbx-compact] .connection-dialog-content--config .connection-form-body > .grid.grid-cols-4 {
+  grid-template-columns: minmax(0, 1fr) !important;
+  row-gap: 6px;
+}
+
+html[data-dbx-compact] .connection-dialog-content--config .connection-form-body > .grid.grid-cols-4 > * {
+  grid-column: 1 / -1 !important;
+  min-width: 0;
+}
+
+[data-compact-workbench] .welcome-stats-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+[data-compact-workbench] .welcome-stats-grid > div {
+  padding: 8px;
+}
+
+[data-compact-workbench] .welcome-stats-grid > div > div:first-child {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+[data-compact-workbench] .welcome-stats-grid .truncate {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+[data-compact-workbench] .welcome-stats-grid .text-2xl {
+  margin-top: 4px;
+  font-size: 1.25rem;
+}
+
+[data-compact-workbench] .settings-category-nav > button {
+  min-block-size: 44px;
+}
+
+html[data-dbx-compact] [data-toast-host] {
+  top: calc(var(--dbx-compact-top, 0px) + max(8px, env(safe-area-inset-top)));
+  bottom: auto;
+}

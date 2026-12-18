@@ -34,6 +34,7 @@ const props = withDefaults(
     showChevron?: boolean;
     checkPosition?: "left" | "right" | "none";
     align?: "start" | "end";
+    side?: "auto" | "top";
     triggerIconClass?: string;
     itemIconClass?: string;
     itemClass?: string;
@@ -59,6 +60,7 @@ const props = withDefaults(
     showChevron: true,
     checkPosition: "left",
     align: "start",
+    side: "auto",
     triggerIconClass: "h-3 w-3",
     itemIconClass: "h-3 w-3",
     itemClass: "",
@@ -125,10 +127,11 @@ function fitPositionToViewport() {
   const menuRect = menu.getBoundingClientRect();
   const gap = 4;
   const margin = 8;
-  const openBelow = triggerRect.bottom + gap + menuRect.height <= window.innerHeight - margin;
+  const openBelow = props.side !== "top" && triggerRect.bottom + gap + menuRect.height <= window.innerHeight - margin;
+  const minTop = props.side === "top" && window.visualViewport?.scale === 1 ? window.visualViewport.offsetTop + margin : margin;
   const preferredX = props.align === "end" ? triggerRect.right - menuRect.width : triggerRect.left;
   x.value = Math.min(Math.max(margin, preferredX), Math.max(margin, window.innerWidth - menuRect.width - margin));
-  y.value = openBelow ? triggerRect.bottom + gap : Math.max(margin, triggerRect.top - menuRect.height - gap);
+  y.value = openBelow ? triggerRect.bottom + gap : Math.max(minTop, triggerRect.top - menuRect.height - gap);
 }
 
 function menuItems(): HTMLButtonElement[] {

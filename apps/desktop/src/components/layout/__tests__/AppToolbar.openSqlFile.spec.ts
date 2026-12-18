@@ -129,6 +129,22 @@ describe("AppToolbar opens SQL files in the editor", () => {
     vi.unstubAllGlobals();
   });
 
+  it("keeps essential phone actions visible and secondary actions in More", async () => {
+    const openConnection = vi.fn();
+    const newQuery = vi.fn();
+    const host = mount({ compact: true, canNewQuery: true, onNewConnection: openConnection, onNewQuery: newQuery });
+    await flushLayout();
+
+    const compact = host.querySelector("[data-compact-toolbar]")!;
+    expect(host.querySelector<HTMLElement>(".app-toolbar")?.style.display).toBe("none");
+    compact.querySelector<HTMLButtonElement>('[aria-label="New query"]')!.click();
+    expect(newQuery).toHaveBeenCalledOnce();
+    compact.querySelector<HTMLButtonElement>('[aria-label="More"]')!.click();
+    await nextTick();
+    buttonWithText(document.querySelector('[role="menu"]')!, "New connection")!.click();
+    expect(openConnection).toHaveBeenCalledOnce();
+  });
+
   it("opens a file without a connection or an available query tab", async () => {
     const openEditor = vi.fn();
     const executeFile = vi.fn();

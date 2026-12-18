@@ -29,6 +29,7 @@ const TAB_GROUP_DRAG_THRESHOLD = 6;
 </script>
 
 <script setup lang="ts">
+import { useWorkbenchTabLayout } from "./compactWorkbench";
 import { computed, defineAsyncComponent, inject, nextTick, onUnmounted, ref, watch } from "vue";
 import { blockTabDragTextSelection } from "@/lib/tabs/tabDragSelection";
 import type { Component, CSSProperties } from "vue";
@@ -170,6 +171,7 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const queryStore = useQueryStore();
 const settingsStore = useSettingsStore();
+const { compact, placement: tabPlacement } = useWorkbenchTabLayout(() => settingsStore.editorSettings.tabPlacement);
 const connectionStore = useConnectionStore();
 const toolbar = inject(EDITOR_TOOLBAR_ACTIONS, null);
 const tabWindowTransfer = inject(TAB_WINDOW_TRANSFER, null);
@@ -226,15 +228,15 @@ function specialPageTabStyle(active: boolean) {
   if (!isClassicLayout.value) return { "--app-tab-background": appTabActiveBackground(), borderColor: "var(--ring)" };
   return { "--app-tab-background": appTabActiveBackground(), boxShadow: appTabActiveIndicator() };
 }
-const isVerticalLayout = computed(() => settingsStore.editorSettings.tabPlacement === "left" || settingsStore.editorSettings.tabPlacement === "right");
+const isVerticalLayout = computed(() => tabPlacement.value === "left" || tabPlacement.value === "right");
 // Vertical strips stack tabs from top to bottom, so "side" wording is wrong (#16111).
 const closeTabsBeforeLabel = computed(() => t(isVerticalLayout.value ? "contextMenu.closeTabsAbove" : "contextMenu.closeLeftTabs"));
 const closeTabsAfterLabel = computed(() => t(isVerticalLayout.value ? "contextMenu.closeTabsBelow" : "contextMenu.closeRightTabs"));
 // Master-detail grouped strip: a rail of semantic groups on its own row, and
 // the strip below rendering only the selected group's tabs (issue #10034).
 // Meaningless without grouping, so it silently falls back to the single row.
-const isTwoRowLayout = computed(() => !isVerticalLayout.value && settingsStore.editorSettings.tabGroupRows === "two-row" && settingsStore.editorSettings.tabGroupMode !== "none");
-const isWrapLayout = computed(() => !isVerticalLayout.value && settingsStore.editorSettings.tabLayout === "wrap");
+const isTwoRowLayout = computed(() => !compact?.value && !isVerticalLayout.value && settingsStore.editorSettings.tabGroupRows === "two-row" && settingsStore.editorSettings.tabGroupMode !== "none");
+const isWrapLayout = computed(() => !compact?.value && !isVerticalLayout.value && settingsStore.editorSettings.tabLayout === "wrap");
 const hasWrapRowLimit = computed(() => isWrapLayout.value && settingsStore.editorSettings.tabWrapMaxRows > 0);
 // The icon-only collapse only exists in the vertical toolbar; horizontal
 // placements must ignore the persisted collapse state entirely.
@@ -256,7 +258,7 @@ const tabBarStyle = computed<CSSProperties | undefined>(() => {
   return Object.keys(styles).length > 0 ? styles : undefined;
 });
 const tabBarCollapseIcon = computed(() => {
-  const isLeft = settingsStore.editorSettings.tabPlacement === "left";
+  const isLeft = tabPlacement.value === "left";
   if (props.tabBarCollapsed) return isLeft ? ChevronsRight : ChevronsLeft;
   return isLeft ? ChevronsLeft : ChevronsRight;
 });
@@ -306,10 +308,10 @@ const tabBarClass = computed(() => [
   isVerticalLayout.value
     ? // Same rail tone as the classic top bar (issue #13236): a background-colored
       // rail made active and inactive pills hard to tell apart.
-      `vertical-tab-layout h-full w-60 flex-col bg-muted ${settingsStore.editorSettings.tabPlacement === "right" ? "border-l" : "border-r"}`
+      `vertical-tab-layout h-full w-60 flex-col bg-muted ${tabPlacement.value === "right" ? "border-l" : "border-r"}`
     : isClassicLayout.value
       ? "bg-muted"
-      : `bg-background ${settingsStore.editorSettings.tabPlacement === "bottom" ? "border-t" : "border-b"}`,
+      : `bg-background ${tabPlacement.value === "bottom" ? "border-t" : "border-b"}`,
   isVerticalLayout.value && props.tabBarCollapsed ? "vertical-tab-layout--collapsed" : "",
   hasHorizontalFixedRows.value ? "horizontal-fixed-tabs" : "",
   isTwoRowLayout.value ? "flex-col tab-two-row-groups" : "",
@@ -468,7 +470,7 @@ const tabSortItems = computed(() => [
   { value: "created-asc", label: t("settings.tabSortCreated") },
   { value: "title-asc", label: t("settings.tabSortTitle") },
 ]);
-const tabPlacementItems = computed(() => [
+const tabPlacementItems = computed(() => compact?.value ? [] : [
   { value: "top", label: t("settings.tabPlacementTop") },
   { value: "bottom", label: t("settings.tabPlacementBottom") },
   { value: "left", label: t("settings.tabPlacementLeft") },
@@ -1733,7 +1735,7 @@ const stripSections = computed(() => {
   if (isVerticalLayout.value) return [fixed, regular];
   if (props.tabs.some((tab) => tab.pinned) && !props.tabs.some((tab) => !tab.pinned) && !showSpecialPageTabs.value) return [fixed];
   if (!hasHorizontalFixedRows.value) return [regular];
-  return settingsStore.editorSettings.tabPlacement === "top" ? [regular, fixed] : [fixed, regular];
+  return tabPlacement.value === "top" ? [regular, fixed] : [fixed, regular];
 });
 
 const tabIdsInDisplayOrder = computed(() => stripSections.value.flatMap(({ entries }) => entries.flatMap((entry) => (entry.kind === "tab" && !(entry.grouping && isEntryHidden(entry)) ? [entry.tab.id] : []))));
@@ -1776,7 +1778,7 @@ function tabColorStyle(tab: QueryTab): CSSProperties | undefined {
 
 const tabTooltipSide = computed(() => {
   if (!isVerticalLayout.value) return "bottom" as const;
-  return settingsStore.editorSettings.tabPlacement === "left" ? ("right" as const) : ("left" as const);
+  return tabPlacement.value === "left" ? ("right" as const) : ("left" as const);
 });
 function updateTabTooltipOpen(tabId: string, open: boolean) {
   if (open) {
@@ -2587,7 +2589,7 @@ watch(
   { flush: "post" },
 );
 
-watch([() => props.specialPageTabs?.settingsActive, () => props.specialPageTabs?.driverStoreActive, () => props.specialPageTabs?.pluginCenterActive, () => settingsStore.editorSettings.tabPlacement, () => props.tabBarCollapsed], () => {
+watch([() => props.specialPageTabs?.settingsActive, () => props.specialPageTabs?.driverStoreActive, () => props.specialPageTabs?.pluginCenterActive, () => tabPlacement.value, () => props.tabBarCollapsed], () => {
   nextTick(() => {
     updateScrollButtons();
     if (showSpecialPageTabs.value && specialPageActive.value) {
@@ -2606,7 +2608,7 @@ watch([() => props.specialPageTabs?.settingsActive, () => props.specialPageTabs?
     data-main-tab-bar
     :data-group-id="groupId"
     :data-group-mode="settingsStore.editorSettings.tabGroupMode"
-    :data-placement="settingsStore.editorSettings.tabPlacement"
+    :data-placement="tabPlacement"
     :data-has-max-tab-width="!isVerticalLayout && settingsStore.editorSettings.tabMaxWidth > 0"
   >
     <!-- Compact vertical toolbar: search, tab organization, collapse. -->
@@ -3112,7 +3114,7 @@ watch([() => props.specialPageTabs?.settingsActive, () => props.specialPageTabs?
       </div>
     </div>
     <!-- Dragging any pane's handle resizes the shared vertical width; every pane follows. -->
-    <div v-if="isVerticalLayout && !isTabBarCollapsed" class="panel-resize-handle" :class="settingsStore.editorSettings.tabPlacement === 'right' ? 'panel-resize-handle--left' : 'panel-resize-handle--right'" @pointerdown="emit('start-resize', $event)" />
+    <div v-if="isVerticalLayout && !isTabBarCollapsed" class="panel-resize-handle" :class="tabPlacement === 'right' ? 'panel-resize-handle--left' : 'panel-resize-handle--right'" @pointerdown="emit('start-resize', $event)" />
     <TabMenuPreferencesDialog v-if="tabMenuPreferencesOpen" v-model:open="tabMenuPreferencesOpen" :vertical="isVerticalLayout" />
 
     <Dialog v-model:open="tabGroupEditorOpen">

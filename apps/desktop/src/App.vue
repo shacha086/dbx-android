@@ -127,6 +127,7 @@ import { resolveExecutableSql, resolveExecutableSqlWithBackend, type SqlExecutio
 import { uuid } from "@/lib/common/utils";
 import { getPlatform, isMacOS, isWindows } from "@/lib/backend/platform";
 import { isTauriRuntime } from "@/lib/backend/tauriRuntime";
+import { compactTabPlacement, compactWorkbenchKey } from "@/components/layout/compactWorkbench";
 import { isDesktopTauriRuntime, isMobileTauriRuntime } from "@/lib/backend/mobileRuntime";
 import { openQueryResultArchiveFile } from "@/lib/query/queryResultArchiveFile";
 import { rememberExternalSqlFileTarget, resolveExternalSqlFileTarget, resolveExternalSqlFileTargetForActiveTab, unassociatedExternalSqlFileTarget } from "@/lib/sql/externalSqlFileTarget";
@@ -659,6 +660,24 @@ const rightSidebarPanelStorageKeys: Partial<Record<RightSidebarPanelId, string>>
 let lastOpenedRightSidebarPanel = RIGHT_SIDEBAR_PANEL_IDS.find((panelId) => rightSidebarPanelRefs[panelId].value);
 const narrowWebViewport = isDesktopWindow ? undefined : window.matchMedia?.("(width < 760px)");
 const narrowWebLayout = ref(narrowWebViewport?.matches ?? isMobileNative);
+provide(compactWorkbenchKey, narrowWebLayout);
+
+const compactViewport = isDesktopWindow ? undefined : window.visualViewport;
+function syncCompactViewport() {
+  const root = document.documentElement;
+  root.toggleAttribute("data-dbx-compact", narrowWebLayout.value);
+  if (narrowWebLayout.value && compactViewport?.scale === 1 && compactViewport.height > 0) {
+    root.style.setProperty("--dbx-compact-height", `${compactViewport.height}px`);
+    root.style.setProperty("--dbx-compact-top", `${compactViewport.offsetTop}px`);
+  } else {
+    root.style.removeProperty("--dbx-compact-height");
+    root.style.removeProperty("--dbx-compact-top");
+  }
+}
+watch(narrowWebLayout, (compact) => {
+  syncCompactViewport();
+  if (compact) applyRightSidebarPanelState(enforceRightSidebarPanelExclusivity(currentRightSidebarPanelState(), lastOpenedRightSidebarPanel));
+});
 const wideSidebarOpen = ref(safeLocalStorageGet("dbx-sidebar-open") !== "false");
 const narrowSidebarOpen = ref(false);
 const sidebarOpen = computed(() => (narrowWebLayout.value ? narrowSidebarOpen.value : wideSidebarOpen.value));
@@ -1580,7 +1599,8 @@ useScheduledDatabaseBackups({ scheduler: true });
 
 const appVersion = ref("");
 const isClassicLayout = computed(() => settingsStore.editorSettings.appLayout === "classic");
-const isVerticalTabPlacement = computed(() => settingsStore.editorSettings.tabPlacement === "left" || settingsStore.editorSettings.tabPlacement === "right");
+const workbenchTabPlacement = computed(() => compactTabPlacement(settingsStore.editorSettings.tabPlacement, narrowWebLayout.value));
+const isVerticalTabPlacement = computed(() => workbenchTabPlacement.value === "left" || workbenchTabPlacement.value === "right");
 
 // Every pane's vertical strip writes back to this shared width/collapse state.
 function startTabBarResize(event: PointerEvent) {
@@ -2291,7 +2311,7 @@ watch(
 watch(
   [() => settingsStore.isEditorSettingsLoaded, () => settingsStore.editorSettings.toolbarItems.exclusiveRightSidebarPanels],
   ([loaded, exclusive]) => {
-    if (!loaded || !exclusive) return;
+    if (!loaded || (!exclusive && !narrowWebLayout.value)) return;
     // Compatibility: old persisted panel flags may contain multiple open panels.
     applyRightSidebarPanelState(enforceRightSidebarPanelExclusivity(currentRightSidebarPanelState(), lastOpenedRightSidebarPanel));
   },
@@ -2313,6 +2333,7 @@ function applyRightSidebarPanelState(next: RightSidebarPanelState) {
 }
 
 function setRightSidebarPanelOpen(panelId: RightSidebarPanelId, open: boolean) {
+  if (open && narrowWebLayout.value) narrowSidebarOpen.value = false;
   if (open && isSpecialPageActive.value) {
     activateQuerySurface();
   }
@@ -2325,7 +2346,7 @@ function setRightSidebarPanelOpen(panelId: RightSidebarPanelId, open: boolean) {
     // instead of leaving it behind the maximized AI surface.
     isAiPanelMaximized.value = false;
   }
-  const exclusive = settingsStore.isEditorSettingsLoaded && settingsStore.editorSettings.toolbarItems.exclusiveRightSidebarPanels;
+  const exclusive = narrowWebLayout.value || (settingsStore.isEditorSettingsLoaded && settingsStore.editorSettings.toolbarItems.exclusiveRightSidebarPanels);
   applyRightSidebarPanelState(transitionRightSidebarPanels(currentRightSidebarPanelState(), panelId, open, exclusive));
   if (open) {
     lastOpenedRightSidebarPanel = panelId;
@@ -5732,6 +5753,9 @@ onMounted(async () => {
   clearStartupPreloadRetry();
   markStartupPhase("app-mounted");
   narrowWebViewport?.addEventListener("change", updateNarrowWebLayout);
+  compactViewport?.addEventListener("resize", syncCompactViewport);
+  compactViewport?.addEventListener("scroll", syncCompactViewport);
+  syncCompactViewport();
   window.addEventListener("dbx:android-back", handleAndroidBack);
   window.addEventListener("keydown", handleNativeSelectAll, true);
   console.log("[STARTUP] onMounted begin");
@@ -5852,6 +5876,11 @@ onMounted(async () => {
 
 onUnmounted(() => {
   narrowWebViewport?.removeEventListener("change", updateNarrowWebLayout);
+  compactViewport?.removeEventListener("resize", syncCompactViewport);
+  compactViewport?.removeEventListener("scroll", syncCompactViewport);
+  document.documentElement.removeAttribute("data-dbx-compact");
+  document.documentElement.style.removeProperty("--dbx-compact-height");
+  document.documentElement.style.removeProperty("--dbx-compact-top");
   window.removeEventListener("dbx:android-back", handleAndroidBack);
   disposeUpdater();
   updatePreparation?.dispose();
@@ -5911,6 +5940,7 @@ onUnmounted(() => {
       <div
         data-app-shell
         :data-mobile-shell="isMobileNative || narrowWebLayout ? 'true' : undefined"
+        :data-compact-workbench="narrowWebLayout || undefined"
         :inert="isQuitPrepared"
         class="w-screen max-w-full flex flex-col bg-background text-foreground overflow-hidden"
         :class="[isDesktopWindow ? 'h-screen' : 'h-dvh', { 'dbx-desktop-window-frame': drawDesktopWindowFrame, 'pointer-events-none': isQuitPrepared }]"
@@ -5918,6 +5948,8 @@ onUnmounted(() => {
       >
         <AppToolbar
           v-if="!isDetachedWindowContext"
+          :compact="narrowWebLayout"
+          :sidebar-expanded="sidebarOpen && !isZenMode"
           :is-dark="isDark"
           :theme-mode="themeMode"
           :workspace-window-label="tabWindowTransfer.currentWindowLabel.value"
@@ -5949,7 +5981,7 @@ onUnmounted(() => {
           :immediate-syncing="immediateSyncing"
           :show-logout="!isDesktop && needsAuth"
           @new-connection="showConnectionDialog = true"
-          @expand-sidebar="setSidebarOpen(true)"
+          @expand-sidebar="setSidebarOpen(!narrowWebLayout || !sidebarOpen)"
           @new-query="newQuery({ preferredSource: lastFocusedSidebarSurface ? 'sidebar' : undefined })"
           @set-theme-mode="setThemeMode"
           @toggle-ai="toggleRightSidebarPanel('ai')"
@@ -5976,7 +6008,7 @@ onUnmounted(() => {
           @logout="handleWebLogout"
         />
 
-        <div class="relative" :class="isDetachedWindowContext ? 'flex-1 flex min-h-0' : isClassicLayout ? 'app-layout-classic flex-1 flex min-h-0' : 'app-panel-gutter flex-1 flex min-h-0 gap-1 p-1'">
+        <div data-workbench-body class="relative" :class="isDetachedWindowContext ? 'flex-1 flex min-h-0' : isClassicLayout ? 'app-layout-classic flex-1 flex min-h-0' : 'app-panel-gutter flex-1 flex min-h-0 gap-1 p-1'">
           <PluginShortcutBar v-if="!isDetachedWindowContext && !isZenMode && settingsStore.editorSettings.pluginShortcuts.enabled && settingsStore.editorSettings.pluginShortcuts.position.startsWith('left-')" :position="settingsStore.editorSettings.pluginShortcuts.position" />
           <button v-if="showWebSidebarOverlay" type="button" class="absolute inset-0 z-20 bg-black/30" :aria-label="t('sidebar.collapse')" @click="setSidebarOpen(false)" />
           <SidebarReveal
@@ -5994,7 +6026,7 @@ onUnmounted(() => {
                 ref="appSidebarRef"
                 class="min-h-0 flex-1"
                 :sidebar-width="sidebarWidth"
-                :style="narrowWebLayout ? { maxWidth: 'calc(100vw - 2rem)' } : undefined"
+                :style="narrowWebLayout ? { width: '100%', maxWidth: '100%' } : undefined"
                 :resize-enabled="!narrowWebLayout"
                 :classic-layout="isClassicLayout"
                 @import="dialogs.onImportClick"
@@ -6014,7 +6046,7 @@ onUnmounted(() => {
 
           <div
             data-editor-content
-            :inert="showWebSidebarOverlay"
+            :inert="showWebSidebarOverlay || showMobileRightDrawerOverlay"
             v-show="isSpecialPageActive || (!isAiPanelMaximized && !isHistoryPanelMaximized) || isZenMode"
             :class="isDetachedWindowContext ? 'flex-1 min-w-0 overflow-hidden bg-background' : isClassicLayout ? 'flex-1 min-w-0 overflow-hidden' : 'flex-1 min-w-0 overflow-hidden dbx-panel bg-background'"
             @mousedown="rememberEditorContentSurface"
