@@ -20,6 +20,16 @@ pnpm android:init
 pnpm android:build:arm64   # or: pnpm android:build
 ```
 
+On memory-constrained hosts, reduce Cargo parallelism instead of disabling
+optimizations. An unoptimized native IPC dispatcher can exhaust the Android
+WebView JavaBridge thread stack, particularly when connecting to a database.
+For example:
+
+```bash
+CARGO_BUILD_JOBS=1 CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=32 \
+  pnpm android:build:arm64
+```
+
 For development on a connected device or emulator:
 
 ```bash

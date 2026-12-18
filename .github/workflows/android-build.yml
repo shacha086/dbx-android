@@ -11,7 +11,7 @@ on:
           - aarch64
           - universal
   push:
-    branches: [ main ]
+    branches: [ main, android/v0.6.77-stack-fix ]
     paths:
       - "apps/desktop/**"
       - "src-tauri/**"
@@ -31,6 +31,10 @@ jobs:
       ANDROID_HOME: /usr/local/lib/android/sdk
       NDK_VERSION: 27.2.12479018
       NPM_CONFIG_LOGLEVEL: error
+      CARGO_BUILD_JOBS: "1"
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: "1"
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "64"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -66,14 +70,17 @@ jobs:
         run: |
           yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-35" \
+            "platforms;android-36" \
             "build-tools;35.0.0" \
             "ndk;${NDK_VERSION}"
           NDK_PATH="${ANDROID_HOME}/ndk/${NDK_VERSION}"
           echo "NDK_HOME=${NDK_PATH}" >> "${GITHUB_ENV}"
           echo "ANDROID_NDK_HOME=${NDK_PATH}" >> "${GITHUB_ENV}"
           echo "ANDROID_NDK_ROOT=${NDK_PATH}" >> "${GITHUB_ENV}"
-          echo "${NDK_PATH}/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "${GITHUB_PATH}"
+          NDK_BIN="${NDK_PATH}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          echo "${NDK_BIN}" >> "${GITHUB_PATH}"
+          echo "AR_aarch64_linux_android=${NDK_BIN}/llvm-ar" >> "${GITHUB_ENV}"
+          echo "RANLIB_aarch64_linux_android=${NDK_BIN}/llvm-ranlib" >> "${GITHUB_ENV}"
 
       - name: Install frontend dependencies
         run: pnpm --filter dbx... install --frozen-lockfile
@@ -128,7 +135,7 @@ jobs:
             base="$(basename "${apk}" .apk)"
             aligned="/tmp/${base}-aligned.apk"
             out="dist-android/${base}-signed.apk"
-            "${ZIPALIGN}" -f -p 4 "${apk}" "${aligned}"
+            "${ZIPALIGN}" -f -P 16 4 "${apk}" "${aligned}"
             "${APKSIGNER}" sign \
               --ks "${KS}" \
               --ks-pass "pass:${KS_PASS}" \
@@ -138,11 +145,14 @@ jobs:
               "${aligned}"
             "${APKSIGNER}" verify "${out}"
           done
+          (cd dist-android && sha256sum *-signed.apk > SHA256SUMS.txt)
           ls -lh dist-android/
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: dbx-android-apk
-          path: dist-android/*.apk
+          path: |
+            dist-android/*.apk
+            dist-android/SHA256SUMS.txt
           if-no-files-found: error

@@ -10,6 +10,12 @@ fn main() {
         println!("cargo:rustc-link-arg=-Wl,-no_compact_unwind");
     }
 
+    // NDK r27 defaults to 4 KiB LOAD alignment. Keep the Android native
+    // library loadable on devices using 16 KiB memory pages as well.
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
+        println!("cargo:rustc-link-arg-cdylib=-Wl,-z,max-page-size=16384");
+    }
+
     // Force rebuild to re-embed frontend assets
     tauri_build::build()
 }

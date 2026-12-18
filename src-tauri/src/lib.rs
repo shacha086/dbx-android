@@ -2165,9 +2165,26 @@ mod tests {
     }
 }
 
+// WebView invokes Rust from its JavaBridge thread on Android. Keep the
+// connection command out of the large generated handler's stack frame.
+#[cfg(target_os = "android")]
+#[inline(never)]
+fn invoke_android_connect_db(invoke: tauri::ipc::Invoke<tauri::Wry>) -> bool {
+    let handler = tauri::generate_handler![commands::connection::connect_db];
+    handler(invoke)
+}
+
 fn route_external_commands(
     main_handler: impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static,
 ) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static {
+    #[cfg(target_os = "android")]
+    let main_handler = move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
+        if invoke.message.command() == "connect_db" {
+            invoke_android_connect_db(invoke)
+        } else {
+            main_handler(invoke)
+        }
+    };
     dbx_tauri_consul::route(dbx_tauri_schema::route(main_handler))
 }
 
@@ -2961,6 +2978,7 @@ pub fn run() {
             commands::salesforce_oauth::salesforce_oauth_refresh,
             commands::salesforce_oauth::salesforce_oauth_password_login,
             commands::salesforce_oauth::salesforce_current_user,
+            #[cfg(not(target_os = "android"))]
             commands::connection::connect_db,
             commands::connection::connection_final_proxy_port,
             commands::connection::disconnect_db,
