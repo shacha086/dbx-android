@@ -759,7 +759,7 @@ defineExpose({ focus, dismiss: editor.dismiss, rememberHistory: editor.rememberH
           :aria-selected="index === editor.highlightedIndex.value"
           class="flex cursor-pointer items-center px-3 py-1.5 text-xs"
           :class="index === editor.highlightedIndex.value ? 'bg-accent text-accent-foreground' : pointerMovedSuggestionIndex === index ? 'bg-gray-200 dark:bg-gray-800' : ''"
-          @mousedown.prevent="acceptSuggestion(index)"
+          @mousedown.prevent @click="acceptSuggestion(index)"
           @mousemove="onSuggestionPointerMove(index, suggestion, $event)"
           @mouseleave="onSuggestionPointerLeave"
         >
@@ -771,7 +771,7 @@ defineExpose({ focus, dismiss: editor.dismiss, rememberHistory: editor.rememberH
           <span class="ml-2 flex w-7 shrink-0 justify-end">
             <KeyCap v-if="index === acceptTargetIndex" label="Tab" />
           </span>
-          <button v-if="suggestion.kind === 'history'" type="button" class="ml-2 shrink-0 text-muted-foreground hover:text-foreground" @mousedown.stop.prevent="editor.deleteHistory(suggestion.value)">
+          <button v-if="suggestion.kind === 'history'" type="button" class="ml-2 shrink-0 text-muted-foreground hover:text-foreground" @mousedown.stop.prevent @click.stop="editor.deleteHistory(suggestion.value)">
             <X class="h-3 w-3" />
           </button>
         </div>

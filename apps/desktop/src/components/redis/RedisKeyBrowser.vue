@@ -1181,6 +1181,8 @@ function dragSelectionRows(startRaw: string, endRaw: string, baseChecked: Readon
 }
 
 function onKeyPointerDown(node: RedisKeyTreeNode, event: PointerEvent) {
+  // A touch drag scrolls the list; range selection remains mouse/pen only.
+  if (event.pointerType === "touch") return;
   if (event.button !== 0 || selectionBusy.value || node.kind !== "leaf" || (event.target as HTMLElement | null)?.closest("input,button")) return;
   suppressNextRowClick.value = false;
   dragSelection.value = { startRaw: node.keyRaw, baseChecked: new Set(checkedKeys.value), active: false, startX: event.clientX, startY: event.clientY };
@@ -4161,10 +4163,10 @@ defineExpose({ focusSearch, insertCommand, executeCommand: executeAiCommand });
                     class="dbx-editor-font-family flex w-full cursor-pointer items-center px-3 py-1.5 text-left text-xs hover:bg-accent hover:text-accent-foreground"
                     :class="searchHistorySelectedIndex === index ? 'bg-accent text-accent-foreground' : ''"
                     :aria-selected="searchHistorySelectedIndex === index"
-                    @mousedown.prevent="selectSearchHistory(index)"
+                    @mousedown.prevent @click="selectSearchHistory(index)"
                   >
                     <span class="min-w-0 flex-1 truncate" :title="entry">{{ entry }}</span>
-                    <button type="button" data-redis-search-history-forget class="ml-2 shrink-0 text-muted-foreground hover:text-foreground" :aria-label="t('redis.keySearchHistoryForget')" @mousedown.stop.prevent="forgetSearchHistory(entry)">
+                    <button type="button" data-redis-search-history-forget class="ml-2 shrink-0 text-muted-foreground hover:text-foreground" :aria-label="t('redis.keySearchHistoryForget')" @mousedown.stop.prevent @click.stop="forgetSearchHistory(entry)">
                       <X class="h-3 w-3" />
                     </button>
                   </div>
@@ -4180,7 +4182,7 @@ defineExpose({ focusSearch, insertCommand, executeCommand: executeAiCommand });
                     class="dbx-editor-font-family flex w-full items-center px-3 py-1.5 text-left text-xs hover:bg-accent hover:text-accent-foreground"
                     :class="keyTemplateSelectedIndex === index ? 'bg-accent text-accent-foreground' : ''"
                     :aria-selected="keyTemplateSelectedIndex === index"
-                    @mousedown.prevent="selectKeyTemplate(index)"
+                    @mousedown.prevent @click="selectKeyTemplate(index)"
                   >
                     <span class="truncate">{{ template }}</span>
                   </button>

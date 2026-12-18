@@ -273,6 +273,8 @@ describe("SqlParameterDialog clear parameter values action", () => {
     const historyEntry = Array.from(document.body.querySelectorAll("button")).find((button) => button.textContent?.includes("alpha beta"));
     expect(historyEntry).toBeDefined();
     historyEntry?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    expect(parameterInputs()[0]?.value).not.toBe("alpha beta");
+    historyEntry?.click();
     await nextTick();
 
     expect(parameterInputs()[0]?.value).toBe("alpha beta");

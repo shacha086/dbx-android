@@ -350,6 +350,8 @@ describe("RedisKeyBrowser search history", () => {
     const item = host.querySelector("[data-redis-search-history-item]") as HTMLElement;
     expect(item.textContent).toContain("monitor:job:*");
     item.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    expect(host.querySelector("[data-redis-search-history-list]")).not.toBeNull();
+    item.click();
     await settle();
 
     expect((host.querySelector("[data-redis-search-input]") as HTMLInputElement).value).toBe("monitor:job:*");
@@ -387,6 +389,8 @@ describe("RedisKeyBrowser search history", () => {
     const items = [...host.querySelectorAll("[data-redis-search-history-item]")];
     const forgetUser = items.find((el) => el.textContent?.includes("user:*"))!.querySelector("[data-redis-search-history-forget]") as HTMLButtonElement;
     forgetUser.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    expect(loadRedisKeySearchHistory({ connectionId: "connection", db: 0 })).toContain("user:*");
+    forgetUser.click();
     await settle();
 
     expect(loadRedisKeySearchHistory({ connectionId: "connection", db: 0 })).toEqual(["cache:*"]);

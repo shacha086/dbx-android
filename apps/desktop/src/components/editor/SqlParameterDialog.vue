@@ -267,7 +267,7 @@ async function copyResolvedSql() {
                         :key="`${entry.kind}:${entry.value}`"
                         type="button"
                         class="flex w-full min-w-0 items-center justify-between gap-2 rounded px-2 py-1 text-left text-xs hover:bg-accent hover:text-accent-foreground"
-                        @mousedown.prevent="selectHistoryEntry(parameter.key, entry)"
+                        @mousedown.prevent @click="selectHistoryEntry(parameter.key, entry)"
                       >
                         <TruncatedTextTooltip :text="entry.value" class="min-w-0 flex-1 font-mono" side="top" :delay="150" />
                         <span class="shrink-0 text-[10px] uppercase text-muted-foreground">{{ t(`sqlParameters.kind.${entry.kind}`) }}</span>

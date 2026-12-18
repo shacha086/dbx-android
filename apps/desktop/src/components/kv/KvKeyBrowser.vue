@@ -1985,7 +1985,7 @@ defineExpose({
             class="flex w-full items-center gap-2 px-3 py-1.5 text-left font-mono text-xs"
             :class="keySuggestionIndex === index ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/70'"
             @mouseenter="keySuggestionIndex = index"
-            @mousedown.prevent="acceptKeySuggestion(index)"
+            @mousedown.prevent @click="acceptKeySuggestion(index)"
           >
             <Search class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             <span class="truncate">{{ suggestion.key }}</span>

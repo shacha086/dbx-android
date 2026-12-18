@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { listenForOutsideActivation } from "@/lib/ui/touchActivation";
 import { ref, watch, onBeforeUnmount, onMounted, nextTick } from "vue";
 import { Check, ChevronRight } from "@lucide/vue";
 import { shortcutDisplayKeys } from "@/lib/editor/shortcutDisplay";
@@ -78,7 +79,9 @@ function close() {
 
 defineExpose({ close, menuRef, subRef });
 
-function onPointerDownOutside(e: PointerEvent) {
+let stopOutsideActivation: (() => void) | undefined;
+
+function onPointerDownOutside(e: MouseEvent) {
   // Only respond to primary (left) button presses. This avoids a macOS
   // issue where Ctrl+right-click generates a synthetic click event on
   // mouseup. By using pointerdown (which fires on press, before
@@ -132,7 +135,7 @@ function onResize() {
 watch(show, (val) => {
   contextMenuRegistration?.setOpen(val, contextTriggerTarget);
   if (val) {
-    document.addEventListener("pointerdown", onPointerDownOutside, true);
+    stopOutsideActivation = listenForOutsideActivation(document, onPointerDownOutside);
     document.addEventListener("keydown", onKeydown, true);
     document.addEventListener("scroll", onScroll, true);
     // Tracked on the document, in the capture phase, so the trigger-to-submenu
@@ -140,7 +143,7 @@ watch(show, (val) => {
     document.addEventListener("pointermove", onDocumentPointerMove, true);
     window.addEventListener("resize", onResize);
   } else {
-    document.removeEventListener("pointerdown", onPointerDownOutside, true);
+    stopOutsideActivation?.();
     document.removeEventListener("keydown", onKeydown, true);
     document.removeEventListener("scroll", onScroll, true);
     document.removeEventListener("pointermove", onDocumentPointerMove, true);
@@ -481,7 +484,7 @@ onBeforeUnmount(() => {
   cancelSubSwitch();
   contextMenuRegistration?.dispose();
   contextMenuRegistration = null;
-  document.removeEventListener("pointerdown", onPointerDownOutside, true);
+  stopOutsideActivation?.();
   document.removeEventListener("keydown", onKeydown, true);
   document.removeEventListener("scroll", onScroll, true);
   document.removeEventListener("pointermove", onDocumentPointerMove, true);

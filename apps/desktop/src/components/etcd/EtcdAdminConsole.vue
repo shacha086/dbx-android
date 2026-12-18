@@ -867,7 +867,7 @@ onBeforeUnmount(() => {
                   class="flex w-full items-center gap-2 px-3 py-2 text-left font-mono text-xs"
                   :class="watchSuggestionIndex === index ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/70'"
                   @mouseenter="watchSuggestionIndex = index"
-                  @mousedown.prevent="acceptWatchKeySuggestion(index)"
+                  @mousedown.prevent @click="acceptWatchKeySuggestion(index)"
                 >
                   <Search class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <span class="truncate">{{ suggestion.key }}</span>

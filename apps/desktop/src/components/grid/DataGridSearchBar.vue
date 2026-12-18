@@ -101,11 +101,6 @@ function nudgeOverlay(dx: number, dy: number) {
   if (el) moveOverlay(el.offsetLeft + dx, el.offsetTop + dy);
 }
 
-function onSuggestionMouseDown(event: MouseEvent, index: number) {
-  event.preventDefault();
-  emit("acceptSuggestion", index);
-}
-
 function keepSearchInputFocused(event: MouseEvent) {
   // Pointer navigation should not move focus away from the search input; keyboard activation still uses click.
   event.preventDefault();
@@ -277,7 +272,7 @@ defineExpose({
             :key="suggestion"
             class="flex items-center px-3 py-1.5 text-xs cursor-pointer"
             :class="index === props.suggestionIndex ? 'bg-accent text-accent-foreground' : 'hover:bg-gray-200 dark:hover:bg-gray-800'"
-            @mousedown="onSuggestionMouseDown($event, index)"
+            @mousedown.prevent @click="emit('acceptSuggestion', index)"
             @mouseenter="emit('hoverSuggestion', index)"
           >
             <Search class="w-3 h-3 mr-2 text-muted-foreground shrink-0" />

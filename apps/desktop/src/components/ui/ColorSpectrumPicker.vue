@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { listenForOutsideActivation } from "@/lib/ui/touchActivation";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Button } from "@/components/ui/button";
@@ -118,7 +119,9 @@ function onHexInput(raw: string) {
   value.value = hsv.v;
 }
 
-function onDocumentPointerDown(event: PointerEvent) {
+let stopOutsideActivation: (() => void) | undefined;
+
+function onDocumentPointerDown(event: MouseEvent) {
   if (!open.value || !rootRef.value) return;
   if (!rootRef.value.contains(event.target as Node)) open.value = false;
 }
@@ -157,15 +160,15 @@ watch(open, (isOpen) => {
   if (isOpen) {
     syncFromModel();
     updatePlacement();
-    document.addEventListener("pointerdown", onDocumentPointerDown, true);
+    stopOutsideActivation = listenForOutsideActivation(document, onDocumentPointerDown);
   } else {
     clearPreview();
-    document.removeEventListener("pointerdown", onDocumentPointerDown, true);
+    stopOutsideActivation?.();
   }
 });
 
 onBeforeUnmount(() => {
-  if (typeof document !== "undefined") document.removeEventListener("pointerdown", onDocumentPointerDown, true);
+  if (typeof document !== "undefined") stopOutsideActivation?.();
 });
 </script>
 

@@ -8228,7 +8228,7 @@ async function openExternalUrl(url: string) {
                 :data-mention-index="index"
                 class="flex w-full min-w-0 items-center gap-2 rounded px-2 py-1.5 text-left text-xs hover:bg-muted"
                 :class="{ 'bg-muted': index === mentionSelectedIndex }"
-                @mousedown.prevent="insertMention(candidate)"
+                @mousedown.prevent @click="insertMention(candidate)"
                 @mouseenter="setMentionSelectedIndex(index, false)"
               >
                 <FileCode v-if="candidate.kind === 'sqlFile'" class="h-3.5 w-3.5 shrink-0 text-primary" />
@@ -8248,7 +8248,7 @@ async function openExternalUrl(url: string) {
                 type="button"
                 class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs hover:bg-muted"
                 :class="{ 'bg-muted': index === commandSelectedIndex }"
-                @mousedown.prevent="selectCommand(cmd)"
+                @mousedown.prevent @click="selectCommand(cmd)"
                 @mouseenter="commandSelectedIndex = index"
               >
                 <component :is="cmd.type === 'action' ? cmd.button.icon : Layers" class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />

@@ -1537,12 +1537,6 @@ function onToggleClick() {
   treeRuntime.toggleNode(props.node);
 }
 
-function onToggleMouseDown(event: MouseEvent) {
-  if (event.button !== 0) return;
-  selectSingleTreeNode(props.node);
-  rowRef.value?.focus({ preventScroll: true });
-}
-
 function onClick(event: MouseEvent) {
   if (suppressNextTableReferenceClick) {
     suppressNextTableReferenceClick = false;
@@ -1698,7 +1692,7 @@ function onKeydown(event: KeyboardEvent) {
         <div v-if="dragVisual.showBefore || (tableVGroupDropTargetNodeId === node.id && tableVGroupDropTargetPosition === 'before')" class="tree-item-drop-indicator absolute right-2 top-0 h-0.5 bg-primary rounded-full pointer-events-none" :style="{ left: paddingLeft }" />
         <div v-if="dragVisual.showAfter || (tableVGroupDropTargetNodeId === node.id && tableVGroupDropTargetPosition === 'after')" class="tree-item-drop-indicator absolute right-2 bottom-0 h-0.5 bg-primary rounded-full pointer-events-none" :style="{ left: paddingLeft }" />
         <template v-if="canExpand">
-          <button type="button" class="-m-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground" @mousedown.stop="onToggleMouseDown" @click.stop="onToggleClick">
+          <button type="button" class="-m-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground" @mousedown.stop @click.stop="onToggleClick">
             <Loader2 v-if="node.isLoading" class="w-3.5 h-3.5 animate-spin" />
             <ChevronDown v-else-if="node.isExpanded" class="w-3.5 h-3.5" />
             <ChevronRight v-else class="w-3.5 h-3.5" />

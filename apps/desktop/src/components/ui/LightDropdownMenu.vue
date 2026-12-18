@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { listenForOutsideActivation } from "@/lib/ui/touchActivation";
 import type { Component, HTMLAttributes } from "vue";
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { Check, ChevronDown } from "@lucide/vue";
@@ -116,7 +117,7 @@ function setOpen(value: boolean) {
 
 function removeMenuListeners() {
   if (!listenersAttached) return;
-  document.removeEventListener("pointerdown", onOutsidePointerDown, true);
+  stopOutsideActivation?.();
   document.removeEventListener("keydown", onKeydown);
   window.removeEventListener("scroll", close, true);
   window.removeEventListener("resize", close);
@@ -162,7 +163,7 @@ function openMenu() {
   setOpen(true);
   nextTick(fitPositionToViewport);
   removeMenuListeners();
-  document.addEventListener("pointerdown", onOutsidePointerDown, true);
+  stopOutsideActivation = listenForOutsideActivation(document, onOutsidePointerDown);
   document.addEventListener("keydown", onKeydown);
   window.addEventListener("scroll", close, true);
   window.addEventListener("resize", close);
@@ -177,7 +178,9 @@ function toggle() {
   }
 }
 
-function onOutsidePointerDown(event: PointerEvent) {
+let stopOutsideActivation: (() => void) | undefined;
+
+function onOutsidePointerDown(event: MouseEvent) {
   const target = event.target as Node;
   if (triggerRef.value?.contains(target) || menuRef.value?.contains(target)) return;
   close();

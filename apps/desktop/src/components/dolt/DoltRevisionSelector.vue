@@ -162,7 +162,7 @@ onUnmounted(() => document.removeEventListener("pointerdown", onDocumentPointerD
           :aria-selected="option.name === modelValue"
           class="dolt-revision-selector-option"
           :class="{ 'dolt-revision-selector-option-highlighted': index === highlightedIndex }"
-          @mousedown.prevent="selectOption(option)"
+          @mousedown.prevent @click="selectOption(option)"
           @mouseenter="highlightedIndex = index"
         >
           <GitBranch v-if="option.kind === 'branch'" class="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />

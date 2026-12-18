@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { listenForOutsideActivation } from "@/lib/ui/touchActivation";
 import { computed, nextTick, onBeforeUnmount, ref, type Component } from "vue";
 import { Check, ChevronDown } from "@lucide/vue";
 import LightTooltip from "@/components/ui/LightTooltip.vue";
@@ -101,7 +102,7 @@ function onScroll(event: Event) {
 
 function close() {
   open.value = false;
-  document.removeEventListener("pointerdown", onOutsidePointerDown, true);
+  stopOutsideActivation?.();
   document.removeEventListener("keydown", onKeydown);
   window.removeEventListener("scroll", onScroll, true);
   window.removeEventListener("resize", close);
@@ -145,7 +146,7 @@ function openMenu(focus?: "first" | "last") {
       (focus === "first" ? items[0] : items[items.length - 1])?.focus();
     }
   });
-  document.addEventListener("pointerdown", onOutsidePointerDown, true);
+  stopOutsideActivation = listenForOutsideActivation(document, onOutsidePointerDown);
   document.addEventListener("keydown", onKeydown);
   window.addEventListener("scroll", onScroll, true);
   window.addEventListener("resize", close);
@@ -159,7 +160,9 @@ function toggle() {
   }
 }
 
-function onOutsidePointerDown(event: PointerEvent) {
+let stopOutsideActivation: (() => void) | undefined;
+
+function onOutsidePointerDown(event: MouseEvent) {
   const target = event.target as Node;
   if (triggerRef.value?.contains(target) || menuRef.value?.contains(target)) return;
   close();

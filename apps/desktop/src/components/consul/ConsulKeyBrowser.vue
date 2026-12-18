@@ -840,7 +840,7 @@ defineExpose({ focusSearch, refresh });
                 class="flex w-full items-center px-3 py-1.5 text-left font-mono text-xs"
                 :class="prefixSuggestionIndex === index ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/70'"
                 @mouseenter="prefixSuggestionIndex = index"
-                @mousedown.prevent="acceptPrefixSuggestion('export', index)"
+                @mousedown.prevent @click="acceptPrefixSuggestion('export', index)"
               >
                 {{ suggestion.key }}
               </button>
@@ -885,7 +885,7 @@ defineExpose({ focusSearch, refresh });
                   class="flex w-full items-center px-3 py-1.5 text-left font-mono text-xs"
                   :class="prefixSuggestionIndex === index ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/70'"
                   @mouseenter="prefixSuggestionIndex = index"
-                  @mousedown.prevent="acceptPrefixSuggestion('migration', index)"
+                  @mousedown.prevent @click="acceptPrefixSuggestion('migration', index)"
                 >
                   {{ suggestion.key }}
                 </button>
@@ -980,7 +980,7 @@ defineExpose({ focusSearch, refresh });
                   class="flex w-full items-center px-3 py-1.5 text-left font-mono text-xs"
                   :class="prefixSuggestionIndex === index ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/70'"
                   @mouseenter="prefixSuggestionIndex = index"
-                  @mousedown.prevent="acceptPrefixSuggestion('delete', index)"
+                  @mousedown.prevent @click="acceptPrefixSuggestion('delete', index)"
                 >
                   {{ suggestion.key }}
                 </button>

@@ -9,6 +9,8 @@ import { hydrateAppAppearance } from "@/lib/app/appAppearance";
 import { isFloatingPluginWindow } from "@/lib/app/windowContext";
 import { getPlatform } from "@/lib/backend/platform";
 import { isTauriRuntime } from "@/lib/backend/tauriRuntime";
+import { isAndroidTauriRuntime } from "@/lib/backend/mobileRuntime";
+import { installTouchActivationGuard } from "@/lib/ui/touchActivation";
 import { installWebKitClipboardGuard } from "@/lib/common/webkitClipboardGuard";
 
 function startupErrorMessage(error: unknown): string {
@@ -81,6 +83,7 @@ function installGlobalInputAttrs() {
 
 async function bootstrap() {
   markStartupPhase("bootstrap");
+  if (isAndroidTauriRuntime()) installTouchActivationGuard(window);
   console.log("[STARTUP] frontend bootstrap begin");
 
   // The inline engine probe in index.html has already painted an upgrade notice when this

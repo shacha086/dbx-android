@@ -314,7 +314,7 @@ defineExpose({
               :aria-selected="option === modelValue"
               class="topic-combobox-option"
               :class="{ active: index === highlightIndex }"
-              @mousedown.prevent="selectOption(option)"
+              @mousedown.prevent @click="selectOption(option)"
               @mouseenter="highlightIndex = index"
             >
               {{ option }}

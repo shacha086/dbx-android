@@ -179,6 +179,8 @@ describe("DataGridSearchBar", () => {
     const suggestion = findOne(mounted.root, (node) => hostText(node) === "payload" && !!node.props.onMousedown);
     const mouseDown = dispatch(suggestion, "mousedown");
     expect(mouseDown.defaultPrevented).toBe(true);
+    expect(acceptSuggestion).not.toHaveBeenCalled();
+    dispatch(suggestion, "click");
     expect(acceptSuggestion).toHaveBeenCalledWith(0);
     dispatch(suggestion, "mouseenter");
     expect(hoverSuggestion).toHaveBeenCalledWith(0);
