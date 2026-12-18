@@ -2181,7 +2181,13 @@ fn route_external_commands(
     #[cfg(target_os = "android")]
     let main_handler = move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
         if invoke.message.command() == "connect_db" {
-            invoke_android_connect_db(invoke)
+            // Only move the small Invoke on the WebView thread. Building the
+            // command's async future can use over a MiB of stack; construct it
+            // on the host runtime's larger-stack workers instead.
+            tauri::async_runtime::spawn(async move {
+                invoke_android_connect_db(invoke);
+            });
+            true
         } else {
             main_handler(invoke)
         }
