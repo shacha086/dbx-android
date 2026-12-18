@@ -1888,12 +1888,13 @@ function handleTabPointerDown(event: PointerEvent, tab: QueryTab) {
   if (event.target instanceof Element && event.target.closest("button, input, [role='button']")) {
     return;
   }
-  // Match the legacy tab bar: flush pending grid edits before the visible tab changes.
-  dispatchBeforeTabSwitch(tab.id);
   if (event.pointerType === "touch") {
-    // Touch does not arm the drag; the strip's native scroll owns the gesture.
+    // Native scrolling owns the gesture. A real click still activates the tab
+    // and flushes pending grid edits via activateTab.
     return;
   }
+  // Match the legacy tab bar: flush pending grid edits before the visible tab changes.
+  dispatchBeforeTabSwitch(tab.id);
   // macOS reports a trackpad tap as a mouse pointer with button=0, but
   // buttons=0. It is a click gesture, not a held primary-button drag.
   if ((event.buttons & 1) !== 1) {

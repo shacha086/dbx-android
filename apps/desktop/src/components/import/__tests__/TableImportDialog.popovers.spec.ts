@@ -413,6 +413,24 @@ describe("TableImportDialog popovers lifecycle and positioning", () => {
       expect(dtMenu).toBeTruthy();
     });
 
+    it("等点击完成再选中数据类型，触屏滚动取消不选择", async () => {
+      await mountDialogAndGoToStep2();
+      const input = document.querySelector<HTMLInputElement>("input[data-dt-input]")!;
+      input.focus();
+      await flushAsyncUpdates();
+      const item = document.querySelector<HTMLButtonElement>("#table-import-data-type-options [role=option]")!;
+      expect(item).toBeTruthy();
+      expect(item.dispatchEvent(new PointerEvent("pointerdown", {
+        bubbles: true, cancelable: true, pointerType: "touch",
+      }))).toBe(true);
+      item.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerType: "touch" }));
+      await flushAsyncUpdates();
+      expect(item.isConnected).toBe(true);
+      item.click();
+      await flushAsyncUpdates();
+      expect(document.getElementById("table-import-data-type-options")).toBeNull();
+    });
+
     it("按下 Escape 键能够关闭 dataTypePicker", async () => {
       await mountDialogAndGoToStep2();
 

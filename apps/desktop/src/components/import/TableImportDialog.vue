@@ -2861,7 +2861,8 @@ watch(rawProgressPercent, (percent) => {
             class="flex h-7 w-full items-center rounded-sm px-2 text-left text-xs font-mono hover:bg-accent hover:text-accent-foreground"
             :class="{ 'bg-accent/50': index === activeDataTypeOptionIndex || opt === (activeDataTypeColumn ? columnDataTypes[activeDataTypeColumn] : '') }"
             @pointerenter="activeDataTypeOptionIndex = index"
-            @pointerdown.prevent="selectDataTypeOption(opt)"
+            @mousedown.prevent
+            @click="selectDataTypeOption(opt)"
           >
             {{ opt }}
           </button>

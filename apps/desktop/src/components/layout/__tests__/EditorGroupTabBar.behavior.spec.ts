@@ -870,6 +870,30 @@ describe("EditorGroupTabBar behavior", () => {
     host.remove();
   });
 
+  it("does not flush grid edits when touch starts a tab strip swipe", async () => {
+    const store = useQueryStore();
+    const firstId = store.createTab("pg-1", "app", "Query 1", "query");
+    const secondId = store.createTab("pg-1", "app", "Query 2", "query");
+    const { app, host } = mountBar(store.groups[0].id, [firstId, secondId], firstId, pinia);
+    await settle();
+
+    const listener = vi.fn();
+    window.addEventListener("dbx:before-tab-switch", listener);
+    try {
+      const pill = tabPill(host, secondId);
+      pill.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch", button: 0 }));
+      pill.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerType: "touch" }));
+      expect(listener).not.toHaveBeenCalled();
+
+      pill.click();
+      expect(listener).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener("dbx:before-tab-switch", listener);
+      app.unmount();
+      host.remove();
+    }
+  });
+
   it("dims the dragged pill and shows the insertion indicator on the hovered pill", async () => {
     const store = useQueryStore();
     const firstId = store.createTab("pg-1", "app", "Query 1", "query");
