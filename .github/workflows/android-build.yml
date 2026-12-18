@@ -26,7 +26,7 @@ concurrency:
 jobs:
   build-android-apk:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
       NDK_VERSION: 27.2.12479018
@@ -101,6 +101,42 @@ jobs:
             pnpm exec tauri android build --apk --target "${TARGET}" -- --no-default-features --features android
           fi
 
+      - name: Build parallel-install ARM64 test APK
+        if: github.ref_name == 'android/v0.6.77-stack-fix' && github.event.inputs.target != 'universal'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          ROOT="$PWD/src-tauri/gen/android"
+          mapfile -t primary_apks < <(find "$ROOT/app/build/outputs/apk" -type f -name '*.apk')
+          test "${#primary_apks[@]}" -eq 1
+          primary="${primary_apks[0]}"
+          case "$primary" in
+            */arm64/release/*) flavor=Arm64 ;;
+            */universal/release/*) flavor=Universal ;;
+            *) echo "Unknown APK flavor: $primary"; exit 1 ;;
+          esac
+          apk_staging="$RUNNER_TEMP/dbx-stack-variant"
+          mkdir -p "$apk_staging"
+          cp "$primary" "$apk_staging/primary.apk"
+          cp "$ROOT/app/build.gradle.kts" "$apk_staging/build.gradle.kts"
+          cp "$ROOT/app/src/main/res/values/strings.xml" "$apk_staging/strings.xml"
+          trap 'cp "$apk_staging/primary.apk" "$primary"; cp "$apk_staging/build.gradle.kts" "$ROOT/app/build.gradle.kts"; cp "$apk_staging/strings.xml" "$ROOT/app/src/main/res/values/strings.xml"' EXIT
+          sed -i 's/applicationId = "com.dbx.app"/applicationId = "com.dbx.app.stacktest"/' "$ROOT/app/build.gradle.kts"
+          sed -i 's/"DBX"/"DBX Stack Test"/g' "$ROOT/app/src/main/res/values/strings.xml"
+          (
+            cd "$ROOT"
+            ./gradlew --no-daemon --console=plain ":app:assemble${flavor}Release" -PabiList=arm64-v8a -ParchList=arm64 -PtargetList=aarch64 -x :app:rustBuildArm64Release
+          )
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          badging=$("$AAPT" dump badging "$primary")
+          grep -Fq "package: name='com.dbx.app.stacktest'" <<< "$badging"
+          grep -Fq "launchable-activity: name='com.dbx.app.MainActivity'" <<< "$badging"
+          so=lib/arm64-v8a/libdbx_lib.so
+          primary_hash=$(unzip -p "$apk_staging/primary.apk" "$so" | sha256sum)
+          test_hash=$(unzip -p "$primary" "$so" | sha256sum)
+          test "$primary_hash" = "$test_hash"
+          cp "$primary" "$(dirname "$primary")/dbx-android-0.6.77-stack-test-arm64-v8a.apk"
+
       - name: Sign APK (release keystore if configured, otherwise debug keystore)
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -143,7 +179,9 @@ jobs:
               --key-pass "pass:${K_PASS}" \
               --out "${out}" \
               "${aligned}"
-            "${APKSIGNER}" verify "${out}"
+            "${APKSIGNER}" verify --print-certs "${out}"
+            "${ZIPALIGN}" -c -P 16 4 "${out}"
+            unzip -tq "${out}"
           done
           (cd dist-android && sha256sum *-signed.apk > SHA256SUMS.txt)
           ls -lh dist-android/
